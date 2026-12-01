@@ -577,7 +577,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                     <td>
                       <code style={{ fontSize: 12 }}>{l.sku}</code>
                     </td>
-                    <td style={{ width: 90 }}>
+                    <td style={{ width: 110 }}>
                       <input
                         data-pos-qty={l.product_id}
                         type="number"
@@ -586,7 +586,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         onChange={(e) => updateCartLine(l.product_id, { quantity: +e.target.value || 1 })}
                       />
                     </td>
-                    <td style={{ width: 100 }}>
+                    <td style={{ width: 120 }}>
                       <input
                         type="number"
                         min="0"
@@ -595,7 +595,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         onChange={(e) => updateCartLine(l.product_id, { unit_price: +e.target.value || 0 })}
                       />
                     </td>
-                    <td style={{ width: 80 }}>
+                    <td style={{ width: 100 }}>
                       <input
                         data-pos-disc={l.product_id}
                         type="number"
@@ -861,7 +861,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                             <td>{item.quantity}</td>
                             <td>{item.returned_quantity || 0}</td>
                             <td style={{ fontWeight: 600 }}>{remaining}</td>
-                            <td style={{ width: 100 }}>
+                            <td style={{ width: 120 }}>
                               <input
                                 type="number"
                                 min="0"
