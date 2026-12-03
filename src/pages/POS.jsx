@@ -3,6 +3,7 @@ import { sb } from "../services/supabaseClient";
 import { fc, fd, generateId, today } from "../utils/format";
 import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
+import { searchSaleInvoices } from "../utils/invoiceSearch";
 import { PAYMENT_METHODS } from "../constants/labels";
 import { printReceipt } from "../features/print/printReceipt";
 const DEFAULT_CASH_CLIENT_NAME = "عميل نقدي (بيع سريع)";
@@ -280,15 +281,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     setShowReturn(true);
   };
 
-  const matchingInvoices = data.invoices
-    .filter(
-      (i) =>
-        i.type === "sale" &&
-        i.status !== "cancelled" &&
-        returnInvoiceQuery.trim().length > 0 &&
-        i.invoice_number?.toLowerCase().includes(returnInvoiceQuery.trim().toLowerCase())
-    )
-    .slice(0, 8);
+  const matchingInvoices = searchSaleInvoices(data.invoices, data.products, returnInvoiceQuery);
 
   const selectReturnInvoice = (inv) => {
     setReturnInvoice(inv);
@@ -815,24 +808,35 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <div className="modal-body">
               {!returnInvoice ? (
                 <div className="form-group" style={{ position: "relative" }}>
-                  <label>رقم الفاتورة</label>
+                  <label>رقم الفاتورة أو اسم/كود منتج</label>
                   <input
                     autoFocus
                     value={returnInvoiceQuery}
                     onChange={(e) => setReturnInvoiceQuery(e.target.value)}
-                    placeholder="اكتب رقم الفاتورة (INV-...)"
+                    placeholder="رقم الفاتورة (INV-...) أو اسم/كود المنتج"
                   />
                   {matchingInvoices.length > 0 && (
                     <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginTop: 4, overflow: "hidden" }}>
-                      {matchingInvoices.map((inv) => (
-                        <div
-                          key={inv.id}
-                          onClick={() => selectReturnInvoice(inv)}
-                          style={{ padding: "8px 12px", cursor: "pointer", borderBottom: "1px solid var(--border)", fontSize: 13 }}
-                        >
-                          <strong>{inv.invoice_number}</strong> — {fc(inv.total_amount)} — {fd(inv.invoice_date)}
-                        </div>
-                      ))}
+                      {matchingInvoices.map(({ inv, matchedProducts }) => {
+                        const items = inv.items || [];
+                        const fullyReturned =
+                          items.length > 0 && items.every((it) => (it.quantity || 0) - (it.returned_quantity || 0) <= 0);
+                        return (
+                          <div
+                            key={inv.id}
+                            onClick={() => selectReturnInvoice(inv)}
+                            style={{ padding: "8px 12px", cursor: "pointer", borderBottom: "1px solid var(--border)", fontSize: 13 }}
+                          >
+                            <strong>{inv.invoice_number}</strong> — {fc(inv.total_amount)} — {fd(inv.invoice_date)}
+                            {fullyReturned && <span style={{ color: "var(--red)", marginRight: 6 }}>(مرتجعة بالكامل)</span>}
+                            {matchedProducts.length > 0 && (
+                              <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+                                🛍️ {matchedProducts.join("، ")}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
