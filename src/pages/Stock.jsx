@@ -4,8 +4,9 @@ import { generateId, fc, fd, today } from "../utils/format";
 import { printStocktakeSheet } from "../features/print/printStocktakeSheet";
 import { printStockMovements } from "../features/print/printStockMovements";
 import { t } from "../i18n";
+import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 
-export function Stock({ data, update, getStockQty, updateStock, toast, org, lang }) {
+export function Stock({ data, update, getStockQty, updateStock, toast, org, lang, refreshData }) {
   const [showModal, setShowModal] = useState(false);
   const [tab, setTab] = useState("movements");
   const [counts, setCounts] = useState({});
@@ -22,8 +23,15 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     notes: "",
   });
   const addMovement = () => {
-    if (!form.product_id || !form.quantity) return;
+    if (!form.product_id) {
+      toast("⚠️ اختار المنتج الأول");
+      return;
+    }
     const qty = +form.quantity;
+    if (!(qty > 0)) {
+      toast("⚠️ اكتب كمية أكبر من صفر");
+      return;
+    }
     const currentQty = getStockQty(form.product_id);
     const isAdjustment = form.movement_type === "adjustment_in" || form.movement_type === "adjustment_out";
     // التسوية بتتسجل في قاعدة البيانات بنوع in/out فعلي (عشان قيد قاعدة البيانات)
@@ -113,7 +121,9 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     })
     .sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const stocktakeDiffCount = stocktakeRows.filter((r) => r.counted !== "" && r.diff !== 0).length;
-  const applyStocktake = () => {
+  const [applying, setApplying] = useState(false);
+  const applyStocktake = async () => {
+    if (applying) return;
     const toApply = stocktakeRows.filter((r) => r.counted !== "" && r.diff !== 0);
     if (toApply.length === 0) {
       toast("مفيش فروقات لتطبيقها");
@@ -126,6 +136,39 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     )
       return;
     const sessionLabel = `جرد ${fd(today())}`;
+
+    if (SUPABASE_ENABLED && sb) {
+      // الجرد على السيرفر: بيتطبّق فقط لو الرصيد الحقيقي لسه زي ما شفته، ولو اتغيّر (بيع مثلاً) بيتجاهل الصنف ويقولك
+      setApplying(true);
+      try {
+        const { data: res, error } = await sb.rpc("apply_stocktake", {
+          p_stocktake_id: generateId(),
+          p_label: sessionLabel,
+          p_rows: toApply.map((r) => ({ product_id: r.id, counted: +r.counted, expected: +r.system })),
+        });
+        if (error) throw error;
+        const conflicts = res.conflicts || [];
+        if (res.status === "already_applied") {
+          toast("تم رصد هذا الجرد مسبقًا ✓");
+        } else if (conflicts.length > 0) {
+          toast(
+            `تم تطبيق ${res.applied} صنف. ⚠️ ${conflicts.length} صنف رصيده اتغيّر أثناء الجرد (بيع أو تعديل) فمااتطبّقش — راجعهم وطبّق تاني`
+          );
+        } else {
+          toast(`تم تطبيق تسوية الجرد على ${res.applied} صنف ✓`);
+        }
+        // نفضّي الأصناف اللي اتطبّقت، ونسيب اللي فيها تعارض عشان تراجعها
+        const conflictIds = new Set(conflicts.map((c) => c.product_id));
+        setCounts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => conflictIds.has(id))));
+        refreshData && refreshData();
+      } catch (e) {
+        toast(`⚠️ ${e.message}`);
+      }
+      setApplying(false);
+      return;
+    }
+
+    // وضع Offline: نفس السلوك القديم
     const newMovements = toApply.map((r) => ({
       id: generateId(),
       product_id: r.id,

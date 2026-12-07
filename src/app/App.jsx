@@ -560,6 +560,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     ),
     stock: (
       <Stock
+        refreshData={refreshCloudDataSilently}
         data={data}
         update={update}
         getStockQty={getStockQty}
