@@ -582,6 +582,7 @@ export function App({ features, session, profile, trialEndsAt }) {
         toast={toast}
         org={org}
         lang={lang}
+        viewOnly={readOnly}
       />
     ),
     manufacturing_orders: (
