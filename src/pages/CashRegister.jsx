@@ -6,6 +6,7 @@ export function CashRegister({ toast }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null); // الجلسة المفتوحة حاليًا (لو موجودة)
   const [summary, setSummary] = useState(null);
+  const [walkInCash, setWalkInCash] = useState(0); // مبيعات نقدية مباشرة (العميل السريع) داخل الجلسة الحالية
   const [history, setHistory] = useState([]);
   const [showOpen, setShowOpen] = useState(false);
   const [showClose, setShowClose] = useState(false);
@@ -14,6 +15,34 @@ export function CashRegister({ toast }) {
   const [actualBalance, setActualBalance] = useState("");
   const [closeNotes, setCloseNotes] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // إجمالي مبيعات الكاش المباشرة للعميل السريع النقدي خلال الجلسة (جزء من "وارد نقدي (فواتير)")
+  // — للعرض فقط، مبيغيّرش حساب الرصيد المتوقع اللي بيتحسب على السيرفر.
+  const fetchWalkInCash = async (current) => {
+    try {
+      const { data: wc } = await sb.from("clients").select("id").ilike("name", "عميل نقدي%");
+      const walkInIds = (wc || []).map((c) => c.id);
+      if (walkInIds.length === 0) return 0;
+      const { data: pays } = await sb
+        .from("payments")
+        .select("amount, invoice_id")
+        .eq("method", "cash")
+        .not("invoice_id", "is", null)
+        .gte("created_at", current.opened_at);
+      if (!pays || pays.length === 0) return 0;
+      const { data: invs } = await sb
+        .from("invoices")
+        .select("id")
+        .eq("type", "sale")
+        .in("client_id", walkInIds)
+        .in("id", [...new Set(pays.map((p) => p.invoice_id))]);
+      const ids = new Set((invs || []).map((i) => i.id));
+      return pays.filter((p) => ids.has(p.invoice_id)).reduce((sum, p) => sum + (p.amount || 0), 0);
+    } catch (e) {
+      console.error("walk-in cash lookup failed", e);
+      return 0;
+    }
+  };
 
   const loadState = async () => {
     setLoading(true);
@@ -35,8 +64,10 @@ export function CashRegister({ toast }) {
         });
         if (summaryErr) throw summaryErr;
         setSummary(summaryData);
+        setWalkInCash(await fetchWalkInCash(current));
       } else {
         setSummary(null);
+        setWalkInCash(0);
       }
 
       const { data: historyData } = await sb
@@ -199,6 +230,12 @@ export function CashRegister({ toast }) {
                     + {fc(summary.cash_in_payments)}
                   </span>
                 </div>
+                {walkInCash > 0 && (
+                  <div className="totals-row" style={{ fontSize: 12.5, color: "var(--text2)" }}>
+                    <span>↳ منها: مبيعات نقدية مباشرة (عميل سريع)</span>
+                    <span>{fc(walkInCash)}</span>
+                  </div>
+                )}
                 <div className="totals-row">
                   <span>صادر نقدي (فواتير)</span>
                   <span
