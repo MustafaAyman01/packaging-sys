@@ -7,6 +7,7 @@
 -- * المنتجات اللي ملهاش فواتير مشتريات بتفضل بسعرها الحالي.
 -- * "معتمدة" = أي فاتورة شراء حالتها مش cancelled.
 -- * "الأحدث" = أكبر invoice_date، ولو اتساوت أكبر created_at.
+-- * ⚠️ لازم تستبدل ORG_ID_HERE (في كل الأماكن) بـ org_id بتاع مؤسستك قبل التشغيل — بدونه السكريبت مش هيشتغل.
 -- * آمن للتكرار: لو اتشغّل تاني مش هيغيّر حاجة (بيحدّث بس المختلف).
 --
 -- الخطوات:
@@ -26,7 +27,8 @@ with latest as (
          i.invoice_date
   from public.invoice_items ii
   join public.invoices i on i.id = ii.invoice_id
-  where i.type = 'purchase'
+  where i.org_id = 'ORG_ID_HERE'::uuid
+    and i.type = 'purchase'
     and i.status <> 'cancelled'
   order by ii.product_id, i.invoice_date desc, i.created_at desc, ii.created_at desc
 )
@@ -54,14 +56,16 @@ with latest as (
          ii.unit_price as new_cost
   from public.invoice_items ii
   join public.invoices i on i.id = ii.invoice_id
-  where i.type = 'purchase'
+  where i.org_id = 'ORG_ID_HERE'::uuid
+    and i.type = 'purchase'
     and i.status <> 'cancelled'
   order by ii.product_id, i.invoice_date desc, i.created_at desc, ii.created_at desc
 )
 update public.products p
    set cost_price = l.new_cost
   from latest l
- where p.id = l.product_id
+ where p.org_id = 'ORG_ID_HERE'::uuid
+   and p.id = l.product_id
    and p.cost_price is distinct from l.new_cost;
 -- هيطبع "UPDATE n" — n = عدد المنتجات اللي اتغيّرت
 
@@ -74,7 +78,7 @@ with latest as (
   select distinct on (ii.product_id) ii.product_id, ii.unit_price as new_cost
   from public.invoice_items ii
   join public.invoices i on i.id = ii.invoice_id
-  where i.type = 'purchase' and i.status <> 'cancelled'
+  where i.org_id = 'ORG_ID_HERE'::uuid and i.type = 'purchase' and i.status <> 'cancelled'
   order by ii.product_id, i.invoice_date desc, i.created_at desc, ii.created_at desc
 )
 select p.sku, p.name, p.cost_price, l.new_cost
