@@ -30,6 +30,8 @@ import {
   SYNC_TABLES,
 } from "../services/sync";
 import { generateId, today } from "../utils/format";
+import { ReadOnlyGuard } from "../components/ReadOnlyGuard";
+import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES } from "../utils/permissions";
 import { applyStockDeltaLocal } from "../utils/stock";
 import { t, LANG_STORAGE_KEY } from "../i18n";
 
@@ -163,8 +165,14 @@ export function App({ features, session, profile, trialEndsAt }) {
   const toast = (msg) => {
     setToastMsg(msg);
   };
+  const readOnlyRef = useRef(false);
   const update = useCallback(
     (key, items) => {
+      if (readOnlyRef.current) {
+        const message = "وضع المشاهدة فقط — مش مسموح بالتعديل في الشاشة دي";
+        setToastMsg("👁️ " + message);
+        return Promise.resolve([{ table: key, op: "blocked", message }]);
+      }
       let oldItemsCaptured = [];
       setData((d) => {
         oldItemsCaptured = d[key] || [];
@@ -216,6 +224,10 @@ export function App({ features, session, profile, trialEndsAt }) {
     }
   };
   const updateStock = (pid, delta) => {
+    if (readOnlyRef.current) {
+      setToastMsg("👁️ وضع المشاهدة فقط — مش مسموح بتعديل المخزون");
+      return;
+    }
     // وضع Offline أو قبل تحميل بيانات السحابة: نفس السلوك القديم
     if (!SUPABASE_ENABLED || !profile || !cloudReady) return updateStockLegacy(pid, delta);
     setData((d) => ({ ...d, stock_levels: applyStockDeltaLocal(d.stock_levels, pid, delta, generateId) }));
@@ -529,11 +541,13 @@ export function App({ features, session, profile, trialEndsAt }) {
   // الدور الافتراضية بالكامل — وإلا بنرجع لصلاحيات الدور العادية زي ما كانت
   const navItems = navItemsAll.filter((n) => {
     if (features[n.feature] === false) return false;
-    if (profile?.allowed_pages && Array.isArray(profile.allowed_pages)) {
-      return profile.allowed_pages.includes(n.id);
-    }
-    return n.roles.includes(myRole);
+    return getPageAccess(profile, n, myRole) !== ACCESS_NONE;
   });
+  // مستوى صلاحية الشاشة الحالية: لو "مشاهدة فقط" (ومش شاشة عرض بطبيعتها) بنمنع الكتابة
+  const currentNav = navItems.find((n) => n.id === page);
+  const readOnly =
+    !!currentNav && getPageAccess(profile, currentNav, myRole) === ACCESS_VIEW && !VIEW_ONLY_PAGES.includes(page);
+  readOnlyRef.current = readOnly;
   const groups = [...new Set(navItems.map((n) => n.group))];
   const pageTitles = Object.fromEntries(navItems.map((n) => [n.id, t("nav", n.id, lang)]));
   // لو الصفحة الحالية مش موجودة في صلاحيات المستخدم (زي "dashboard" الافتراضية
@@ -1032,7 +1046,11 @@ export function App({ features, session, profile, trialEndsAt }) {
               </span>
             </div>
           </div>
-          <div className="content">{navItems.some((n) => n.id === page) ? pages[page] : null}</div>
+          <div className="content">
+            {navItems.some((n) => n.id === page) ? (
+              <ReadOnlyGuard active={readOnly}>{pages[page]}</ReadOnlyGuard>
+            ) : null}
+          </div>
         </main>
       </div>
       {toastMsg && <Toast msg={toastMsg} onHide={() => setToastMsg(null)} />}
