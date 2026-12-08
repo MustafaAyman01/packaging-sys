@@ -221,6 +221,35 @@ export function Invoices({ data, update, updateStock, toast, org, lang }) {
     setReturnQtys({});
     if (viewInv?.id === inv.id) setViewInv(updatedInvoice);
   };
+  // تحديث سعر التكلفة (cost_price) في المنتجات بآخر سعر شراء وارد في فاتورة مشتريات.
+  // الفواتير القديمة بتحتفظ بسعرها لأن unit_price متخزن جوه بنود كل فاتورة.
+  // عند تعديل فاتورة قديمة: منحدّثش السعر إلا لو هي آخر فاتورة شراء للمنتج ده،
+  // عشان تعديل فاتورة قديمة ما يرجّعش السعر لرقم أقدم.
+  const syncCostPrices = async (invoiceItems, invoiceId, invoiceDate) => {
+    const newPrices = {};
+    invoiceItems.forEach((i) => {
+      if (i.product_id && +i.unit_price >= 0) newPrices[i.product_id] = +i.unit_price;
+    });
+    const isLatestPurchaseFor = (pid) =>
+      !data.invoices.some(
+        (o) =>
+          o.id !== invoiceId &&
+          o.type === "purchase" &&
+          o.status !== "cancelled" &&
+          (o.invoice_date || "") > (invoiceDate || "") &&
+          (o.items || []).some((it) => it.product_id === pid)
+      );
+    let changed = false;
+    const nextProducts = data.products.map((p) => {
+      const price = newPrices[p.id];
+      if (price === undefined || Math.abs((p.cost_price || 0) - price) < 0.0001) return p;
+      if (!isLatestPurchaseFor(p.id)) return p;
+      changed = true;
+      return { ...p, cost_price: price };
+    });
+    if (changed) await update("products", nextProducts);
+  };
+
   const saveInvoice = async () => {
     if (saving) return; // منع الضغط المتكرر على "حفظ" أثناء تنفيذ عملية سابقة
     if (!items.some((i) => i.product_id)) return;
@@ -395,6 +424,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang }) {
               updateStock(pid, form.type === "sale" ? -delta : delta);
             }
           });
+          if (form.type === "purchase") await syncCostPrices(invoiceItems, form.id, form.invoice_date);
           setShowModal(false);
           toast("تم تحديث الفاتورة ✓");
           return;
@@ -428,6 +458,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang }) {
           invoiceItems.forEach((item) => {
             updateStock(item.product_id, form.type === "sale" ? -item.quantity : item.quantity);
           });
+          if (form.type === "purchase") await syncCostPrices(invoiceItems, inv.id, inv.invoice_date);
           // لو الفاتورة اتسجّلت بمبلغ مدفوع (كاملة أو جزئي)، نسجّله كدفعة فعلية
           // في كشف الحساب/شاشة المدفوعات — مش بس رقم داخل الفاتورة نفسها
           if (resolvedPaidAmount > 0.009) {
