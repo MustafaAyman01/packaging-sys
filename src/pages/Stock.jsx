@@ -6,9 +6,12 @@ import { printStockMovements } from "../features/print/printStockMovements";
 import { t } from "../i18n";
 import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 
-export function Stock({ data, update, getStockQty, updateStock, toast, org, lang, refreshData }) {
+export function Stock({ data, update, getStockQty, updateStock, toast, org, lang, refreshData, viewOnly }) {
   const [showModal, setShowModal] = useState(false);
-  const [tab, setTab] = useState("movements");
+  const [tabState, setTab] = useState("movements");
+  // في وضع "مشاهدة فقط" المستخدم بيشوف تاب "مستوى المخزون" (كميات بس) —
+  // حركات المخزون والجرد مخفيين لأنهم بيعرضوا تكلفة الوحدة وقيمة الفرق
+  const tab = viewOnly ? "levels" : tabState;
   const [counts, setCounts] = useState({});
   const [stocktakeSearch, setStocktakeSearch] = useState("");
   const [movementsSearch, setMovementsSearch] = useState("");
@@ -187,15 +190,19 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
   return (
     <div>
       <div className="tabs">
-        <div className={`tab${tab === "movements" ? " active" : ""}`} onClick={() => setTab("movements")}>
-          حركات المخزون
-        </div>
+        {!viewOnly && (
+          <div className={`tab${tab === "movements" ? " active" : ""}`} onClick={() => setTab("movements")}>
+            حركات المخزون
+          </div>
+        )}
         <div className={`tab${tab === "levels" ? " active" : ""}`} onClick={() => setTab("levels")}>
           مستوى المخزون
         </div>
-        <div className={`tab${tab === "stocktake" ? " active" : ""}`} onClick={() => setTab("stocktake")}>
-          📋 جرد المخزون
-        </div>
+        {!viewOnly && (
+          <div className={`tab${tab === "stocktake" ? " active" : ""}`} onClick={() => setTab("stocktake")}>
+            📋 جرد المخزون
+          </div>
+        )}
       </div>
       {tab === "levels" && (
         <div>
