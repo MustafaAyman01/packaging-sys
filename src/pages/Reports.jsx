@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { printDebtsSheet } from "../features/print/printDebtsSheet";
 import { fc, fd } from "../utils/format";
 import { getPartyBalance, getUnappliedMap } from "../utils/balance";
+import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
 import { t } from "../i18n";
 
 export function Reports({ data, getStockQty, org, lang }) {
@@ -155,12 +156,14 @@ export function Reports({ data, getStockQty, org, lang }) {
   const unappliedBySupplier = getUnappliedMap(data, "supplier");
   const totalUnappliedClient = Object.values(unappliedByClient).reduce((s, v) => s + v, 0);
   const totalUnappliedSupplier = Object.values(unappliedBySupplier).reduce((s, v) => s + v, 0);
+  const walkInIds = getWalkInClientIds(data);
   const totalReceivablesAllTime =
-    allTimeSales.reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedClient;
+    allTimeSales.filter((i) => !isWalkInInvoice(i, walkInIds)).reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedClient;
   const totalPayablesAllTime =
     allTimePurch.reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedSupplier;
   // كشف مديونيات: مديونية كل عميل/مورد على حدة (لكل الأوقات)، للطباعة
   const clientDebtsList = data.clients
+    .filter((c) => !isWalkInClient(c))
     .map((c) => ({ ...c, balance: getPartyBalance(data, "client", c.id) }))
     .filter((c) => c.balance > 0.01)
     .sort((a, b) => b.balance - a.balance);
@@ -171,6 +174,7 @@ export function Reports({ data, getStockQty, org, lang }) {
   // كشف أرصدة دائنة: عملاء دفعوا زيادة عن المستحق عليهم (رصيد ليهم عندنا)،
   // وموردين دفعنالهم زيادة عن المستحق عليهم (رصيد لينا عندهم)
   const clientCreditsList = data.clients
+    .filter((c) => !isWalkInClient(c))
     .map((c) => ({ ...c, balance: getPartyBalance(data, "client", c.id) }))
     .filter((c) => c.balance < -0.01)
     .map((c) => ({ ...c, balance: -c.balance }))
@@ -219,6 +223,7 @@ export function Reports({ data, getStockQty, org, lang }) {
       .sort((a, b) => (productSort === "profit" ? b.profit - a.profit : b.revenue - a.revenue));
   })();
   const clientSales = data.clients
+    .filter((c) => !isWalkInClient(c))
     .map((c) => {
       const invs = salesCur.filter((i) => i.client_id === c.id);
       return {
