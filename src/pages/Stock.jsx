@@ -121,19 +121,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     })
     .sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const stocktakeDiffCount = stocktakeRows.filter((r) => r.counted !== "" && r.diff !== 0).length;
-  const levelsInventoryValue = data.products
-    .filter((p) => p.is_active)
-    .filter((p) => {
-      if (!levelsSearch) return true;
-      const q = levelsSearch.toLowerCase();
-      return p.name.toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q);
-    })
-    .filter((p) => {
-      if (!levelsStatusFilter) return true;
-      const low = getStockQty(p.id) < p.min_stock_level;
-      return levelsStatusFilter === "low" ? low : !low;
-    })
-    .reduce((sum, p) => sum + getStockQty(p.id) * (p.cost_price || 0), 0);
   const [applying, setApplying] = useState(false);
   const applyStocktake = async () => {
     if (applying) return;
@@ -248,15 +235,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
                 <option value="low">⚠️ مخزون منخفض بس</option>
                 <option value="normal">✓ طبيعي بس</option>
               </select>
-            </div>
-          </div>
-          <div className="stat-grid" style={{ gridTemplateColumns: "1fr", marginBottom: 16 }}>
-            <div className="stat-card" style={{ borderRightColor: "var(--green)" }}>
-              <div className="stat-label">💰 إجمالي قيمة المخزون (الكمية × سعر التكلفة)</div>
-              <div className="stat-value" title={fc(levelsInventoryValue)}>
-                {fc(levelsInventoryValue)}
-              </div>
-              <div className="stat-sub">للمنتجات النشطة المعروضة حسب البحث والحالة</div>
             </div>
           </div>
           <div className="card">
