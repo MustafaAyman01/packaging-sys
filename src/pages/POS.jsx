@@ -5,8 +5,9 @@ import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { searchSaleInvoices } from "../utils/invoiceSearch";
 import { PAYMENT_METHODS } from "../constants/labels";
+import { WALK_IN_CLIENT_NAME } from "../utils/walkIn";
 import { printReceipt } from "../features/print/printReceipt";
-const DEFAULT_CASH_CLIENT_NAME = "عميل نقدي (بيع سريع)";
+const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
 
 export function POS({ org, profile, data, update, toast, myRole, refreshData, setPage }) {
