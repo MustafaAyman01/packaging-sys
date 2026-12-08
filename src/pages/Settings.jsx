@@ -1,6 +1,14 @@
 import { useState, useEffect } from "react";
 import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from "../services/supabaseClient";
 import { ROLE_LABELS } from "../constants/labels";
+import {
+  ACCESS_NONE,
+  ACCESS_VIEW,
+  ACCESS_EDIT,
+  ACCESS_LABELS,
+  VIEW_ONLY_PAGES,
+  permsToMap,
+} from "../utils/permissions";
 import { t } from "../i18n";
 
 export function Settings({ profile, toast, lang, navItemsAll }) {
@@ -9,7 +17,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   const [members, setMembers] = useState([]);
   const [permMember, setPermMember] = useState(null);
   const [permCustom, setPermCustom] = useState(false);
-  const [permSelected, setPermSelected] = useState([]);
+  const [permSelected, setPermSelected] = useState({}); // { pageId: "view" | "edit" } — أي شاشة مش مذكورة = غير مسموح
   const [loading, setLoading] = useState(true);
 
   // org form
@@ -189,16 +197,19 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   };
   const openPermissions = (member) => {
     setPermMember(member);
-    const hasCustom = Array.isArray(member.allowed_pages);
+    const hasCustom = !!member.allowed_pages && typeof member.allowed_pages === "object";
     setPermCustom(hasCustom);
-    setPermSelected(
-      hasCustom
-        ? member.allowed_pages
-        : navItemsAll.filter((n) => n.roles.includes(member.role)).map((n) => n.id)
-    );
+    setPermSelected(hasCustom ? permsToMap(member.allowed_pages) : roleDefaultPerms(member.role));
   };
-  const togglePermPage = (id) => {
-    setPermSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const roleDefaultPerms = (role) =>
+    Object.fromEntries(navItemsAll.filter((n) => n.roles.includes(role)).map((n) => [n.id, ACCESS_EDIT]));
+  const setPermLevel = (id, level) => {
+    setPermSelected((prev) => {
+      const next = { ...prev };
+      if (level === ACCESS_NONE) delete next[id];
+      else next[id] = level;
+      return next;
+    });
   };
   const savePermissions = async () => {
     const { error } = await sb.rpc("update_member_permissions", {
@@ -645,7 +656,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                   onChange={(e) => {
                     setPermCustom(e.target.checked);
                     if (!e.target.checked) {
-                      setPermSelected(navItemsAll.filter((n) => n.roles.includes(permMember.role)).map((n) => n.id));
+                      setPermSelected(roleDefaultPerms(permMember.role));
                     }
                   }}
                 />
@@ -660,7 +671,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                     marginBottom: 16,
                   }}
                 >
-                  دلوقتي شغال بصلاحيات دوره الافتراضية. فعّل "تخصيص صلاحيات" فوق عشان تختار الصفحات بنفسك.
+                  دلوقتي شغال بصلاحيات دوره الافتراضية. فعّل "تخصيص صلاحيات" فوق عشان تحدد لكل شاشة: غير مسموح / مشاهدة فقط / تعديل.
                 </div>
               )}
               {permCustom && (
@@ -673,25 +684,40 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                     overflowY: "auto",
                   }}
                 >
-                  {navItemsAll.map((n) => (
-                    <label
-                      key={n.id}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        fontSize: 13.5,
-                        padding: "4px 0",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={permSelected.includes(n.id)}
-                        onChange={() => togglePermPage(n.id)}
-                      />
-                      {n.icon} {t("nav", n.id, lang)}
-                    </label>
-                  ))}
+                  {navItemsAll.map((n) => {
+                    const level = permSelected[n.id] || ACCESS_NONE;
+                    const levels = VIEW_ONLY_PAGES.includes(n.id)
+                      ? [ACCESS_NONE, ACCESS_VIEW]
+                      : [ACCESS_NONE, ACCESS_VIEW, ACCESS_EDIT];
+                    return (
+                      <label
+                        key={n.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          fontSize: 13.5,
+                          padding: "4px 0",
+                        }}
+                      >
+                        <span>
+                          {n.icon} {t("nav", n.id, lang)}
+                        </span>
+                        <select
+                          value={level}
+                          onChange={(e) => setPermLevel(n.id, e.target.value)}
+                          style={{ width: 140, fontSize: 12.5 }}
+                        >
+                          {levels.map((l) => (
+                            <option key={l} value={l}>
+                              {ACCESS_LABELS[l]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
                 </div>
               )}
             </div>
