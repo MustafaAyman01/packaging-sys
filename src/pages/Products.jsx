@@ -153,8 +153,20 @@ export function Products({ data, update, updateStock, getStockQty, toast, lang }
   const openManage = (type) => {
     setManageType(type);
   };
+  const inventoryValue = filtered
+    .filter((p) => p.is_active)
+    .reduce((sum, p) => sum + getStockQty(p.id) * (p.cost_price || 0), 0);
   return (
     <div>
+      <div className="stat-grid" style={{ gridTemplateColumns: "1fr", marginBottom: 16 }}>
+        <div className="stat-card" style={{ borderRightColor: "var(--green)" }}>
+          <div className="stat-label">💰 إجمالي قيمة المخزون (الكمية × سعر التكلفة)</div>
+          <div className="stat-value" title={fc(inventoryValue)}>
+            {fc(inventoryValue)}
+          </div>
+          <div className="stat-sub">للمنتجات النشطة المعروضة حسب البحث والفئة</div>
+        </div>
+      </div>
       <div
         className="filter-row"
         style={{
