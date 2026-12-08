@@ -3,6 +3,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { ProductPicker } from "../components/ProductPicker";
 import { fc, fd, today } from "../utils/format";
 import { TYPE_LABELS } from "../constants/labels";
+import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
 import { t } from "../i18n";
 
 export function Dashboard({ data, setPage, getStockQty, lang }) {
@@ -11,7 +12,11 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
   const salesInvs = data.invoices.filter((i) => i.type === "sale" && i.status !== "cancelled");
   const totalSales = salesInvs.reduce((s, i) => s + i.total_amount, 0);
   const totalReceived = salesInvs.reduce((s, i) => s + i.paid_amount, 0);
-  const totalReceivable = totalSales - totalReceived;
+  // مديونيات العملاء: بنستبعد فواتير العميل السريع النقدي (مبيعات كاش مش آجل)
+  const walkInIds = getWalkInClientIds(data);
+  const totalReceivable = salesInvs
+    .filter((i) => !isWalkInInvoice(i, walkInIds))
+    .reduce((s, i) => s + (i.total_amount - i.paid_amount), 0);
 
   const purchaseInvs = data.invoices.filter((i) => i.type === "purchase" && i.status !== "cancelled");
   const totalPurchases = purchaseInvs.reduce((s, i) => s + i.total_amount, 0);
@@ -79,7 +84,7 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
       isOverdue: i.due_date < todayStr,
     }))
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const dueReceivables = dueInvoices.filter((i) => i.type === "sale");
+  const dueReceivables = dueInvoices.filter((i) => i.type === "sale" && !isWalkInInvoice(i, walkInIds));
   const duePayables = dueInvoices.filter((i) => i.type === "purchase");
 
   const thisMonth = today().slice(0, 7);
