@@ -4,6 +4,7 @@ import { generateId, fc, today } from "../utils/format";
 import { CLIENT_TYPE_LABELS } from "../constants/labels";
 import { findDuplicateGroups } from "../utils/duplicates";
 import { getPartyBalance } from "../utils/balance";
+import { isWalkInClient } from "../utils/walkIn";
 import { t } from "../i18n";
 
 export function Clients({ data, update, toast, org, lang }) {
@@ -15,6 +16,7 @@ export function Clients({ data, update, toast, org, lang }) {
   const autoMergedRef = useRef(new Set());
   const [showInactive, setShowInactive] = useState(false);
   const filtered = data.clients
+    .filter((c) => !isWalkInClient(c)) // العميل السريع النقدي مش بيظهر في العملاء/كشوف الحسابات
     .filter((c) => showInactive || c.is_active)
     .filter((c) => !search || c.name.includes(search) || c.phone.includes(search));
   const openNew = () => {
