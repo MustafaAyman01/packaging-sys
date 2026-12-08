@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { generateId, fc, fd, today } from "../utils/format";
 import { PAYMENT_METHODS } from "../constants/labels";
 import { getPartyBalance } from "../utils/balance";
+import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
 import { t } from "../i18n";
 
 export function Payments({ data, update, toast, lang }) {
@@ -257,7 +258,13 @@ export function Payments({ data, update, toast, lang }) {
     setEditingPayment(null);
     toast("تم تعديل الدفعة ✓");
   };
-  const salePayments = data.payments.filter((p) => {
+  // دفعات فواتير العميل السريع النقدي = مبيعات نقدية مباشرة للخزنة، مش سندات قبض تحصيل
+  const walkInIds = getWalkInClientIds(data);
+  const isWalkInPayment = (p) => {
+    const inv = p.invoice_id ? data.invoices.find((i) => i.id === p.invoice_id) : null;
+    return isWalkInInvoice(inv, walkInIds);
+  };
+  const salePayments = data.payments.filter((p) => !isWalkInPayment(p)).filter((p) => {
     if (p.party_type === "client") return true;
     if (p.party_type === "supplier") return false;
     const inv = data.invoices.find((i) => i.id === p.invoice_id);
@@ -338,6 +345,7 @@ export function Payments({ data, update, toast, lang }) {
           </thead>
           <tbody>
             {[...data.payments]
+              .filter((p) => !isWalkInPayment(p))
               .sort((a, b) => b.payment_date.localeCompare(a.payment_date))
               .map((p) => {
                 const inv = data.invoices.find((i) => i.id === p.invoice_id);
@@ -584,7 +592,7 @@ export function Payments({ data, update, toast, lang }) {
                         }
                       >
                         <option value="">اختر</option>
-                        {(form.party_type === "client" ? data.clients : data.suppliers)
+                        {(form.party_type === "client" ? data.clients.filter((c) => !isWalkInClient(c)) : data.suppliers)
                           .filter((p) => p.is_active)
                           .map((p) => (
                             <option key={p.id} value={p.id}>
