@@ -186,15 +186,20 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
       border: "var(--blue)",
       onClick: () => setPage("manufacturing_orders"),
     },
-    {
-      label: t("cards", "low_stock", lang),
-      value: lowStock.length + " " + t("cards", "product_word", lang),
-      sub: t("cards", "need_reorder", lang),
-      icon: "⚠️",
-      bg: "var(--amber-bg)",
-      border: "var(--amber)",
-      onClick: () => setPage("stock"),
-    },
+    // كارت المخزون المنخفض بيظهر بس لو فيه صنف واحد على الأقل وصل للحد الأدنى
+    ...(lowStock.length > 0
+      ? [
+          {
+            label: t("cards", "low_stock", lang),
+            value: lowStock.length + " " + t("cards", "product_word", lang),
+            sub: t("cards", "need_reorder", lang),
+            icon: "⚠️",
+            bg: "var(--amber-bg)",
+            border: "var(--amber)",
+            onClick: () => setPage("stock"),
+          },
+        ]
+      : []),
   ];
 
   return (
