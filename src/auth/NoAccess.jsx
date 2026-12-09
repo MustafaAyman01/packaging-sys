@@ -2,7 +2,12 @@ import { sb } from "../services/supabaseClient";
 
 export function NoAccess({ session, errorType, onRetry }) {
   const isConnIssue = errorType === "timeout" || errorType === "network" || errorType === "error";
-  const title = isConnIssue ? "تعذّر تحميل بيانات الحساب" : "مصنع الملابس";
+  const isDeactivated = errorType === "deactivated";
+  const title = isDeactivated
+    ? "تم تعطيل الحساب"
+    : isConnIssue
+      ? "تعذّر تحميل بيانات الحساب"
+      : "لم يتم ربط الحساب بمنشأة";
   const message =
     errorType === "timeout"
       ? "الاتصال بالسحابة بياخد وقت أطول من المعتاد — على الأغلب الإنترنت ضعيف أو غير مستقر حاليًا."
@@ -10,7 +15,9 @@ export function NoAccess({ session, errorType, onRetry }) {
         ? "تعذّر الاتصال بالسحابة — تأكد من اتصالك بالإنترنت وحاول مرة أخرى."
         : errorType === "error"
           ? "حدث خطأ غير متوقع أثناء تحميل بيانات حسابك. جرّب إعادة المحاولة، ولو استمرت المشكلة تواصل مع مزوّد النظام."
-          : null;
+          : isDeactivated
+            ? `تم تعطيل حسابك (${session?.user?.email || ""}) من قِبل إدارة المنشأة. يرجى التواصل مع مدير المنشأة إذا كنت تحتاج لإعادة تفعيله.`
+            : null;
   return (
     <div
       style={{
@@ -34,9 +41,11 @@ export function NoAccess({ session, errorType, onRetry }) {
       >
         <div
           style={{
-            background: isConnIssue
-              ? "linear-gradient(135deg,#7a4f00,#5c3a00)"
-              : "linear-gradient(135deg,#0f4c5c,#0a3540)",
+            background: isDeactivated
+              ? "linear-gradient(135deg,#7f1d1d,#450a0a)"
+              : isConnIssue
+                ? "linear-gradient(135deg,#7a4f00,#5c3a00)"
+                : "linear-gradient(135deg,#0f4c5c,#0a3540)",
             padding: "32px 28px",
             textAlign: "center",
             color: "#fff",
@@ -47,7 +56,7 @@ export function NoAccess({ session, errorType, onRetry }) {
               fontSize: 40,
             }}
           >
-            {isConnIssue ? "\uD83D\uDCF6" : "\uD83D\uDCE6"}
+            {isDeactivated ? "🚫" : isConnIssue ? "\uD83D\uDCF6" : "\uD83D\uDCE6"}
           </div>
           <div
             style={{
@@ -66,7 +75,7 @@ export function NoAccess({ session, errorType, onRetry }) {
             textAlign: "center",
           }}
         >
-          {isConnIssue ? (
+          {isConnIssue || isDeactivated ? (
             <div
               style={{
                 fontSize: 14,

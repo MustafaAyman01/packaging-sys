@@ -71,28 +71,25 @@ export function AppRoot() {
           clearTimeout(timeout);
           setProfile(prof || null);
           setProfileError(null);
+          if (prof && prof.is_active === false) {
+            setTrialEndsAt(null);
+            return;
+          }
           if (prof) {
-            // هذا الجزء (صلاحيات الميزات + تاريخ انتهاء التجربة) منفصل تمامًا عن
-            // نجاح تحميل الـ profile — أي فشل هنا (شبكة/سياسات RLS/صف غير موجود)
-            // لا يجب أن يجمّد الشاشة للأبد على "جاري التحميل"
-            try {
-              const [flagsRes, orgRes] = await Promise.all([
-                sb.from("feature_flags").select("feature_key,enabled").eq("org_id", prof.org_id),
-                sb.from("organizations").select("trial_ends_at").eq("id", prof.org_id).maybeSingle(),
-              ]);
-              const flags = flagsRes.data;
-              if (flags) {
-                const merged = { ...DEFAULT_FEATURES };
-                flags.forEach((f) => {
-                  merged[f.feature_key] = f.enabled;
-                });
-                setFeatures(merged);
-              }
-              setTrialEndsAt(orgRes.data ? orgRes.data.trial_ends_at : null);
-            } catch (e2) {
-              console.error("Feature flags / trial date load error:", e2);
-              setTrialEndsAt(null); // افتراض آمن: بدون قيد تجريبي، حتى لا تتجمد الشاشة
+            const [flagsRes, orgRes] = await Promise.all([
+              sb.from("feature_flags").select("feature_key,enabled").eq("org_id", prof.org_id),
+              sb.from("organizations").select("trial_ends_at").eq("id", prof.org_id).maybeSingle(),
+            ]);
+            if (orgRes.error) throw orgRes.error;
+            const flags = flagsRes.data;
+            if (flags) {
+              const merged = { ...DEFAULT_FEATURES };
+              flags.forEach((f) => {
+                merged[f.feature_key] = f.enabled;
+              });
+              setFeatures(merged);
             }
+            setTrialEndsAt(orgRes.data ? orgRes.data.trial_ends_at : null);
           }
           return;
         } catch (e) {
@@ -132,6 +129,7 @@ export function AppRoot() {
     return (
       <NoAccess session={session} errorType={profileError} onRetry={() => setRefreshKey((k) => k + 1)} />
     );
+  if (profile.is_active === false) return <NoAccess session={session} errorType="deactivated" />;
   if (trialEndsAt === undefined) return <LoadingScreen />;
   if (isTrialExpired) return <TrialExpired session={session} trialEndsAt={trialEndsAt} />;
 

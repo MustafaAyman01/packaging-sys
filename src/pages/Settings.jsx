@@ -195,6 +195,18 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
     toast("تم تعطيل المستخدم");
     loadAll();
   };
+  const reactivate = async (memberId) => {
+    if (!confirm("إعادة تفعيل هذا المستخدم؟ سيتمكن من تسجيل الدخول مجددًا.")) return;
+    const { error } = await sb.rpc("reactivate_member", {
+      p_profile_id: memberId,
+    });
+    if (error) {
+      toast("خطأ: " + error.message);
+      return;
+    }
+    toast("تم إعادة تفعيل المستخدم ✓");
+    loadAll();
+  };
   const openPermissions = (member) => {
     setPermMember(member);
     const hasCustom = !!member.allowed_pages && typeof member.allowed_pages === "object";
@@ -542,6 +554,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                         <span className="tag">{ROLE_LABELS[m.role]}</span>
                       ) : (
                         <select
+                          data-ro-write="1"
                           value={m.role}
                           onChange={(e) => changeRole(m.id, e.target.value)}
                           style={{
@@ -575,7 +588,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                           flexWrap: "wrap",
                         }}
                       >
-                        {m.role !== "owner" && (
+                        {m.id !== profile.id && m.role !== "owner" && (
                           <button className="btn btn-secondary btn-sm" onClick={() => openPermissions(m)}>
                             🔐 الصلاحيات
                           </button>
@@ -583,6 +596,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                         {m.id !== profile.id && m.role !== "owner" && m.is_active && (
                           <button className="btn btn-danger btn-sm" onClick={() => deactivate(m.id)}>
                             تعطيل
+                          </button>
+                        )}
+                        {m.id !== profile.id && m.role !== "owner" && !m.is_active && (
+                          <button className="btn btn-success btn-sm" onClick={() => reactivate(m.id)}>
+                            إعادة تفعيل
                           </button>
                         )}
                       </div>

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { sb } from "../services/supabaseClient";
 import { fc, fd } from "../utils/format";
 
-export function CashRegister({ toast }) {
+export function CashRegister({ toast, viewOnly }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null); // الجلسة المفتوحة حاليًا (لو موجودة)
   const [summary, setSummary] = useState(null);
@@ -96,6 +96,10 @@ export function CashRegister({ toast }) {
   };
 
   const submitOpen = async () => {
+    if (viewOnly) {
+      toast("👁️ وضع المشاهدة فقط — مش مسموح بفتح الخزنة");
+      return;
+    }
     if (openingBalance === "" || isNaN(+openingBalance)) {
       toast("⚠️ أدخل رصيد افتتاحي صحيح");
       return;
@@ -123,6 +127,10 @@ export function CashRegister({ toast }) {
   };
 
   const submitClose = async () => {
+    if (viewOnly) {
+      toast("👁️ وضع المشاهدة فقط — مش مسموح بقفل الخزنة");
+      return;
+    }
     if (actualBalance === "" || isNaN(+actualBalance)) {
       toast("⚠️ أدخل الرصيد الفعلي اللي عددته");
       return;

@@ -10,7 +10,7 @@ import { printReceipt } from "../features/print/printReceipt";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
 
-export function POS({ org, profile, data, update, toast, myRole, refreshData, setPage }) {
+export function POS({ org, profile, data, update, toast, myRole, refreshData, setPage, viewOnly }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
   const [showOpen, setShowOpen] = useState(false);
@@ -359,7 +359,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   const shortcutRef = useRef({});
   shortcutRef.current = {
-    session, showPay, showReturn, showHeld, receipt, cart, canEditPrice, saleBusy,
+    session, showPay, showReturn, showHeld, receipt, cart, canEditPrice, saleBusy, viewOnly,
     openPayModal, completeSale, startNewSale,
     closePay: () => setShowPay(false),
     closeReturn: () => setShowReturn(false),
@@ -374,7 +374,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     };
     const onKey = (e) => {
       const s = shortcutRef.current;
-      if (!s.session) return;
+      if (!s.session || s.viewOnly) return;
       const anyModal = s.showPay || s.showReturn || s.showHeld || s.receipt;
 
       if (e.key === "Escape") {

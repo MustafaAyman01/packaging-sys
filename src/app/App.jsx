@@ -600,7 +600,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     suppliers: <Suppliers data={data} update={update} toast={toast} org={org} lang={lang} />,
     payments: <Payments data={data} update={update} toast={toast} lang={lang} />,
     cash_vouchers: <CashVouchers data={data} update={update} toast={toast} lang={lang} />,
-    cash_register: <CashRegister toast={toast} />,
+    cash_register: <CashRegister toast={toast} viewOnly={readOnly} />,
     pos: (
       <POS
         org={org}
@@ -611,6 +611,7 @@ export function App({ features, session, profile, trialEndsAt }) {
         myRole={myRole}
         refreshData={refreshCloudDataSilently}
         setPage={setPage}
+        viewOnly={readOnly}
       />
     ),
     expenses: <Expenses data={data} update={update} toast={toast} lang={lang} />,

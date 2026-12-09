@@ -18,6 +18,14 @@ export function ReadOnlyGuard({ active, children }) {
         btn.style.opacity = "0.4";
         btn.style.cursor = "not-allowed";
       });
+      root.querySelectorAll("[data-ro-write]").forEach((el) => {
+        if (el.dataset.roBlocked === "1") return;
+        el.dataset.roBlocked = "1";
+        el.disabled = true;
+        el.title = "وضع المشاهدة فقط";
+        el.style.opacity = "0.5";
+        el.style.cursor = "not-allowed";
+      });
     };
     apply();
     const obs = new MutationObserver(apply);
@@ -27,7 +35,12 @@ export function ReadOnlyGuard({ active, children }) {
 
   if (!active) return children;
   return (
-    <div ref={ref}>
+    <div
+      ref={ref}
+      onSubmitCapture={(e) => {
+        if (!e.target?.closest?.("[data-ro-allow]")) e.preventDefault();
+      }}
+    >
       <div
         className="alert"
         style={{ background: "var(--surface3)", color: "var(--text2)", marginBottom: 16 }}

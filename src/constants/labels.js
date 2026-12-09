@@ -52,7 +52,11 @@ export const ACTIVITY_TABLE_LABELS = {
   salary_payments: "الرواتب",
   attendance: "الحضور والغياب",
   advances: "سلف الموظفين",
+  penalties: "الجزاءات",
   cash_vouchers: "سندات القبض والصرف",
+  cash_sessions: "جلسات الخزنة",
+  stocktake: "جرد المخزون",
+  invoice_returns: "مرتجعات الفواتير",
 };
 
 export const ACTIVITY_ACTION_LABELS = {

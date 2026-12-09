@@ -42,8 +42,9 @@ export function getPageAccess(profile, navItem, myRole) {
 const SAFE_EXACT = /^(×|✕|إلغاء|إغلاق|رجوع|cancel|close|back)$/i;
 const SAFE_CONTAINS = /طباعة|🖨|تصدير|export|print|بحث|search|عرض|view|تحديث|refresh|التالي|السابق/i;
 // نص بيدل على عملية كتابة
+const WRITE_EXACT = /^(حاضر|غائب|إجازة|متأخر)$/;
 const WRITE_CONTAINS =
-  /حذف|مسح|تعديل|إضافة|حفظ|اعتماد|تأكيد|تسجيل|إلغاء الفاتورة|دفع|سداد|تحصيل|استيراد|تطبيق|ترحيل|إنشاء|جديد|✏️|🗑|delete|remove|edit|add|save|confirm|approve|pay|import|apply|create|new/i;
+  /حذف|مسح|تعديل|إضافة|حفظ|اعتماد|تأكيد|تسجيل|إلغاء الفاتورة|دفع|سداد|تحصيل|استيراد|تطبيق|ترحيل|إنشاء|جديد|تعليق|مرتجع|فتح الخزنة|قفل الخزنة|صفّر الحساب|✏️|🗑|delete|remove|edit|add|save|confirm|approve|pay|import|apply|create|new/i;
 
 export function isWriteButton(btn) {
   if (btn.closest("[data-ro-allow]")) return false;
@@ -52,5 +53,5 @@ export function isWriteButton(btn) {
   if (SAFE_EXACT.test(text)) return false;
   if (SAFE_CONTAINS.test(text)) return false;
   if (/(^|\s)(btn-primary|btn-danger|btn-success)(\s|$)/.test(btn.className)) return true;
-  return text.startsWith("+") || WRITE_CONTAINS.test(text);
+  return text.startsWith("+") || WRITE_EXACT.test(text) || WRITE_CONTAINS.test(text);
 }
