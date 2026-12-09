@@ -25,7 +25,6 @@ export function CashVouchers({ data, update, toast, lang }) {
         ...form,
         id: generateId(),
         amount: +form.amount,
-        created_at: today(),
       },
     ]);
     setShowModal(false);

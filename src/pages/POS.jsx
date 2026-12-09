@@ -5,7 +5,7 @@ import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { searchSaleInvoices } from "../utils/invoiceSearch";
 import { PAYMENT_METHODS } from "../constants/labels";
-import { WALK_IN_CLIENT_NAME } from "../utils/walkIn";
+import { WALK_IN_CLIENT_NAME, isWalkInClient } from "../utils/walkIn";
 import { printReceipt } from "../features/print/printReceipt";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
@@ -273,6 +273,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const [returnReason, setReturnReason] = useState("");
   const [returnBusy, setReturnBusy] = useState(false);
   const [pendingReturnId, setPendingReturnId] = useState(null);
+  const [refundMethod, setRefundMethod] = useState("cash");
+  const returnClient = returnInvoice ? data.clients.find((c) => c.id === returnInvoice.client_id) : null;
+  const returnIsWalkIn = isWalkInClient(returnClient);
 
   const openReturnModal = () => {
     setReturnInvoiceQuery("");
@@ -289,6 +292,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     setReturnInvoiceQuery("");
     setReturnQtys({});
     setPendingReturnId(generateId());
+    setRefundMethod("cash");
   };
 
   const remainingQty = (item) => (item.quantity || 0) - (item.returned_quantity || 0);
@@ -309,13 +313,18 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
         p_invoice_id: returnInvoice.id,
         p_lines: lines,
         p_reason: returnReason || null,
+        p_refund_method: returnIsWalkIn ? "cash" : refundMethod,
       });
       if (error) throw error;
       toast(
         result.status === "already_applied"
           ? "تم رصد هذا المرتجع مسبقًا ✓"
           : `تم تسجيل المرتجع ✓ (قيمة المرتجع: ${fc(result.return_value)}${
-              result.credit_issued > 0 ? ` — رصيد للعميل: ${fc(result.credit_issued)}` : ""
+              result.cash_refunded > 0
+              ? ` — رد نقدي من الخزنة: ${fc(result.cash_refunded)}`
+              : result.credit_issued > 0
+              ? ` — رصيد للعميل: ${fc(result.credit_issued)}`
+              : ""
             })`
       );
       setShowReturn(false);
@@ -883,6 +892,17 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                       })}
                     </tbody>
                   </table>
+                  <div className="form-group" style={{ marginTop: 14 }}>
+                    <label>طريقة رد المبلغ (لو العميل دفع أكتر من القيمة بعد المرتجع)</label>
+                    {returnIsWalkIn ? (
+                      <div style={{ fontSize: 13 }}>💵 رد نقدي من الخزنة (كاش) — إلزامي للعميل النقدي</div>
+                    ) : (
+                      <select value={refundMethod} onChange={(e) => setRefundMethod(e.target.value)}>
+                        <option value="cash">رد نقدي من الخزنة (كاش)</option>
+                        <option value="credit">رصيد دائن على حساب العميل</option>
+                      </select>
+                    )}
+                  </div>
                   <div className="form-group" style={{ marginTop: 14 }}>
                     <label>سبب المرتجع</label>
                     <textarea value={returnReason} onChange={(e) => setReturnReason(e.target.value)} />

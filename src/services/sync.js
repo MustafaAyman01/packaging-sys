@@ -165,7 +165,7 @@ export const SYNC_TABLES = {
   },
   advances: {
     table: "advances",
-    fields: ["employee_id", "amount", "remaining_amount", "advance_date", "reason", "notes"],
+    fields: ["employee_id", "amount", "remaining_amount", "advance_date", "reason", "notes", "method"],
   },
   penalties: {
     table: "penalties",
@@ -173,7 +173,7 @@ export const SYNC_TABLES = {
   },
   cash_vouchers: {
     table: "cash_vouchers",
-    fields: ["type", "amount", "voucher_date", "party_name", "method", "notes", "created_at"],
+    fields: ["type", "amount", "voucher_date", "party_name", "method", "notes"],
   },
 };
 const SYNC_ORDER = [

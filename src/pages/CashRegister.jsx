@@ -294,6 +294,16 @@ export function CashRegister({ toast, viewOnly }) {
                     − {fc(summary.cash_salaries)}
                   </span>
                 </div>
+                <div className="totals-row">
+                  <span>سلف نقدية</span>
+                  <span
+                    style={{
+                      color: "var(--red)",
+                    }}
+                  >
+                    − {fc(summary.cash_advances)}
+                  </span>
+                </div>
                 <div className="totals-row total">
                   <span>الرصيد المتوقع دلوقتي</span>
                   <span

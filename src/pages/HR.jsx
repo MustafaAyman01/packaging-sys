@@ -410,6 +410,7 @@ export function HR({ data, update, toast, org, lang }) {
       advance_date: today(),
       reason: "",
       notes: "",
+      method: "cash",
     });
   };
   const saveAdvance = () => {
@@ -421,6 +422,7 @@ export function HR({ data, update, toast, org, lang }) {
         id: generateId(),
         amount: +advForm.amount,
         remaining_amount: +advForm.amount,
+        method: advForm.method || "cash",
       },
     ]);
     setAdvForm({});
@@ -1219,6 +1221,16 @@ export function HR({ data, update, toast, org, lang }) {
                 </div>
               </div>
               <div className="form-row form-row-2">
+                <div className="form-group">
+                  <label>طريقة الدفع</label>
+                  <select
+                    value={advForm.method || "cash"}
+                    onChange={(e) => setAdvForm({ ...advForm, method: e.target.value })}
+                  >
+                    <option value="cash">نقدي (من الخزنة)</option>
+                    <option value="transfer">تحويل</option>
+                  </select>
+                </div>
                 <div className="form-group">
                   <label>السبب</label>
                   <input
