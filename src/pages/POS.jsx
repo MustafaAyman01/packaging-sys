@@ -62,7 +62,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     setCart((prev) => {
       const existing = prev.find((l) => l.product_id === product.id);
       if (existing) {
-        return prev.map((l) => (l.product_id === product.id ? { ...l, quantity: l.quantity + 1 } : l));
+        return prev.map((l) =>
+          l.product_id === product.id
+            ? { ...l, quantity: Math.round((l.quantity + 1) * 1000) / 1000, qtyText: undefined }
+            : l
+        );
       }
       return [
         ...prev,
@@ -105,6 +109,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     setCart([]);
   };
 
+  const availableQty = (productId) => {
+    const sl = data.stock_levels.find((x) => x.product_id === productId);
+    return sl ? sl.quantity : 0;
+  };
+
   const lineTotal = (l) => l.quantity * l.unit_price * (1 - (l.discount_percent || 0) / 100);
   const cartSubtotal = cart.reduce((s, l) => s + lineTotal(l), 0);
   const cartTax = 0;
@@ -128,6 +137,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   const openPayModal = async () => {
     if (cart.length === 0) return;
+    if (cart.some((l) => !(l.quantity > 0))) {
+      toast("⚠️ الكمية لازم تكون أكبر من صفر");
+      return;
+    }
     const shortages = cart
       .map((l) => {
         const sl = data.stock_levels.find((x) => x.product_id === l.product_id);
@@ -231,7 +244,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       });
       if (error) throw error;
       setCart([]);
-      toast("تم تعليق البيع ✓ — تقدر تسترجعه من \"البيعات المعلّقة\"");
+      toast('تم تعليق البيع ✓ — تقدر تسترجعه من "البيعات المعلّقة"');
       await loadHeldSales();
     } catch (e) {
       toast(`⚠️ ${e.message}`);
@@ -244,7 +257,8 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   };
 
   const resumeHeldSale = async (held) => {
-    if (cart.length > 0 && !confirm("السلة الحالية فيها أصناف — استرجاع البيعة المعلّقة هيستبدلها. تكمل؟")) return;
+    if (cart.length > 0 && !confirm("السلة الحالية فيها أصناف — استرجاع البيعة المعلّقة هيستبدلها. تكمل؟"))
+      return;
     try {
       const { error } = await sb.from("held_sales").delete().eq("id", held.id);
       if (error) throw error;
@@ -321,10 +335,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           ? "تم رصد هذا المرتجع مسبقًا ✓"
           : `تم تسجيل المرتجع ✓ (قيمة المرتجع: ${fc(result.return_value)}${
               result.cash_refunded > 0
-              ? ` — رد نقدي من الخزنة: ${fc(result.cash_refunded)}`
-              : result.credit_issued > 0
-              ? ` — رصيد للعميل: ${fc(result.credit_issued)}`
-              : ""
+                ? ` — رد نقدي من الخزنة: ${fc(result.cash_refunded)}`
+                : result.credit_issued > 0
+                  ? ` — رصيد للعميل: ${fc(result.credit_issued)}`
+                  : ""
             })`
       );
       setShowReturn(false);
@@ -368,8 +382,18 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   const shortcutRef = useRef({});
   shortcutRef.current = {
-    session, showPay, showReturn, showHeld, receipt, cart, canEditPrice, saleBusy, viewOnly,
-    openPayModal, completeSale, startNewSale,
+    session,
+    showPay,
+    showReturn,
+    showHeld,
+    receipt,
+    cart,
+    canEditPrice,
+    saleBusy,
+    viewOnly,
+    openPayModal,
+    completeSale,
+    startNewSale,
     closePay: () => setShowPay(false),
     closeReturn: () => setShowReturn(false),
     closeHeld: () => setShowHeld(false),
@@ -421,11 +445,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   }, []);
 
   if (loading) {
-    return (
-      <div style={{ padding: 60, textAlign: "center", color: "var(--text3)" }}>
-        جاري التحميل...
-      </div>
-    );
+    return <div style={{ padding: 60, textAlign: "center", color: "var(--text3)" }}>جاري التحميل...</div>;
   }
 
   if (!session) {
@@ -451,7 +471,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <div className="modal">
               <div className="modal-header">
                 <span className="modal-title">فتح الخزنة</span>
-                <button className="close-btn" onClick={() => setShowOpen(false)}>×</button>
+                <button className="close-btn" onClick={() => setShowOpen(false)}>
+                  ×
+                </button>
               </div>
               <div className="modal-body">
                 <div className="form-group">
@@ -474,7 +496,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                 </div>
               </div>
               <div className="modal-footer">
-                <button className="btn btn-secondary" onClick={() => setShowOpen(false)}>إلغاء</button>
+                <button className="btn btn-secondary" onClick={() => setShowOpen(false)}>
+                  إلغاء
+                </button>
                 <button className="btn btn-primary" disabled={busy} onClick={submitOpen}>
                   {busy ? "جاري الفتح..." : "فتح الخزنة"}
                 </button>
@@ -489,7 +513,16 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   return (
     <div>
       <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 18px", flexWrap: "wrap", gap: 10 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "12px 18px",
+            flexWrap: "wrap",
+            gap: 10,
+          }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>
               🧾 {org?.name_ar || org?.name || "نقطة البيع"}
@@ -511,7 +544,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <button
               className="btn btn-secondary btn-sm"
               disabled={!canCloseShift}
-              title={canCloseShift ? "الانتقال لشاشة قفل الخزنة" : "قفل الخزنة متاح للمالك/المدير/المحاسب فقط"}
+              title={
+                canCloseShift ? "الانتقال لشاشة قفل الخزنة" : "قفل الخزنة متاح للمالك/المدير/المحاسب فقط"
+              }
               onClick={() => setPage && setPage("cash_register")}
             >
               🔒 قفل الخزنة
@@ -535,7 +570,8 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             </form>
 
             <div style={{ fontSize: 11, color: "var(--text3)", marginBottom: 8 }}>
-              F2 بحث · F4 كمية · F6 خصم · F8 دفع · F9 إتمام البيع · Esc إلغاء/رجوع · Enter بعد التعديل = رجوع للباركود
+              F2 بحث · F4 كمية · F6 خصم · F8 دفع · F9 إتمام البيع · Esc إلغاء/رجوع · Enter بعد التعديل = رجوع
+              للباركود
             </div>
 
             <div id="pos-search" style={{ marginBottom: 14 }}>
@@ -584,9 +620,28 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                       <input
                         data-pos-qty={l.product_id}
                         type="number"
-                        min="1"
-                        value={l.quantity}
-                        onChange={(e) => updateCartLine(l.product_id, { quantity: +e.target.value || 1 })}
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        value={l.qtyText ?? l.quantity}
+                        placeholder={String(availableQty(l.product_id))}
+                        title={`المتاح في المخزن: ${availableQty(l.product_id)}`}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const n = parseFloat(raw);
+                          updateCartLine(l.product_id, { qtyText: raw, quantity: n > 0 ? n : 0 });
+                        }}
+                        onBlur={() => {
+                          // لو الخانة فاضية أو صفر نرجّع الكمية 1، وغير كده نحافظ على القيمة العشرية زي ما هي
+                          setCart((prev) =>
+                            prev.map((x) => {
+                              if (x.product_id !== l.product_id) return x;
+                              const { qtyText, ...rest } = x;
+                              return { ...rest, quantity: x.quantity > 0 ? x.quantity : 1 };
+                            })
+                          );
+                        }}
                       />
                     </td>
                     <td style={{ width: 120 }}>
@@ -663,7 +718,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           <div className="modal">
             <div className="modal-header">
               <span className="modal-title">الدفع وإتمام البيع</span>
-              <button className="close-btn" onClick={() => setShowPay(false)}>×</button>
+              <button className="close-btn" onClick={() => setShowPay(false)}>
+                ×
+              </button>
             </div>
             <div className="modal-body">
               <div className="form-group">
@@ -686,13 +743,20 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                   <label>طريقة الدفع</label>
                   <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
                     {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
                     ))}
                   </select>
                 </div>
                 <div className="form-group">
                   <label>المبلغ المدفوع</label>
-                  <input type="number" min="0" value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
+                  <input
+                    type="number"
+                    min="0"
+                    value={paidAmount}
+                    onChange={(e) => setPaidAmount(e.target.value)}
+                  />
                 </div>
               </div>
               {payMethod === "cash" && +paidAmount > cartTotal && (
@@ -707,7 +771,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               )}
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowPay(false)}>رجوع</button>
+              <button className="btn btn-secondary" onClick={() => setShowPay(false)}>
+                رجوع
+              </button>
               <button className="btn btn-primary" disabled={saleBusy} onClick={completeSale}>
                 {saleBusy ? "جاري إتمام البيع..." : "✅ إتمام البيع"}
               </button>
@@ -751,7 +817,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               >
                 🖨️ طباعة إيصال
               </button>
-              <button className="btn btn-primary" onClick={startNewSale}>بيعة جديدة</button>
+              <button className="btn btn-primary" onClick={startNewSale}>
+                بيعة جديدة
+              </button>
             </div>
           </div>
         </div>
@@ -762,7 +830,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           <div className="modal">
             <div className="modal-header">
               <span className="modal-title">📋 البيعات المعلّقة</span>
-              <button className="close-btn" onClick={() => setShowHeld(false)}>×</button>
+              <button className="close-btn" onClick={() => setShowHeld(false)}>
+                ×
+              </button>
             </div>
             <div className="modal-body">
               {heldSales.length === 0 && (
@@ -794,15 +864,21 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                       <div style={{ fontSize: 11, color: "var(--text3)" }}>{fd(h.created_at)}</div>
                     </div>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <button className="btn btn-primary btn-sm" onClick={() => resumeHeldSale(h)}>استرجاع</button>
-                      <button className="btn btn-danger btn-sm" onClick={() => deleteHeldSale(h)}>حذف</button>
+                      <button className="btn btn-primary btn-sm" onClick={() => resumeHeldSale(h)}>
+                        استرجاع
+                      </button>
+                      <button className="btn btn-danger btn-sm" onClick={() => deleteHeldSale(h)}>
+                        حذف
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowHeld(false)}>إغلاق</button>
+              <button className="btn btn-secondary" onClick={() => setShowHeld(false)}>
+                إغلاق
+              </button>
             </div>
           </div>
         </div>
@@ -813,7 +889,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           <div className="modal">
             <div className="modal-header">
               <span className="modal-title">↩️ مرتجع فاتورة</span>
-              <button className="close-btn" onClick={() => setShowReturn(false)}>×</button>
+              <button className="close-btn" onClick={() => setShowReturn(false)}>
+                ×
+              </button>
             </div>
             <div className="modal-body">
               {!returnInvoice ? (
@@ -826,19 +904,35 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                     placeholder="رقم الفاتورة (INV-...) أو اسم/كود المنتج"
                   />
                   {matchingInvoices.length > 0 && (
-                    <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginTop: 4, overflow: "hidden" }}>
+                    <div
+                      style={{
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        marginTop: 4,
+                        overflow: "hidden",
+                      }}
+                    >
                       {matchingInvoices.map(({ inv, matchedProducts }) => {
                         const items = inv.items || [];
                         const fullyReturned =
-                          items.length > 0 && items.every((it) => (it.quantity || 0) - (it.returned_quantity || 0) <= 0);
+                          items.length > 0 &&
+                          items.every((it) => (it.quantity || 0) - (it.returned_quantity || 0) <= 0);
                         return (
                           <div
                             key={inv.id}
                             onClick={() => selectReturnInvoice(inv)}
-                            style={{ padding: "8px 12px", cursor: "pointer", borderBottom: "1px solid var(--border)", fontSize: 13 }}
+                            style={{
+                              padding: "8px 12px",
+                              cursor: "pointer",
+                              borderBottom: "1px solid var(--border)",
+                              fontSize: 13,
+                            }}
                           >
-                            <strong>{inv.invoice_number}</strong> — {fc(inv.total_amount)} — {fd(inv.invoice_date)}
-                            {fullyReturned && <span style={{ color: "var(--red)", marginRight: 6 }}>(مرتجعة بالكامل)</span>}
+                            <strong>{inv.invoice_number}</strong> — {fc(inv.total_amount)} —{" "}
+                            {fd(inv.invoice_date)}
+                            {fullyReturned && (
+                              <span style={{ color: "var(--red)", marginRight: 6 }}>(مرتجعة بالكامل)</span>
+                            )}
                             {matchedProducts.length > 0 && (
                               <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
                                 🛍️ {matchedProducts.join("، ")}
@@ -879,12 +973,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                               <input
                                 type="number"
                                 min="0"
+                                step="any"
                                 max={remaining}
                                 disabled={remaining <= 0}
                                 value={returnQtys[item.id] || ""}
-                                onChange={(e) =>
-                                  setReturnQtys({ ...returnQtys, [item.id]: e.target.value })
-                                }
+                                onChange={(e) => setReturnQtys({ ...returnQtys, [item.id]: e.target.value })}
                               />
                             </td>
                           </tr>
@@ -916,7 +1009,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                   رجوع لاختيار فاتورة تانية
                 </button>
               )}
-              <button className="btn btn-secondary" onClick={() => setShowReturn(false)}>إلغاء</button>
+              <button className="btn btn-secondary" onClick={() => setShowReturn(false)}>
+                إلغاء
+              </button>
               {returnInvoice && (
                 <button className="btn btn-primary" disabled={returnBusy} onClick={submitReturn}>
                   {returnBusy ? "جاري التسجيل..." : "✅ تأكيد المرتجع"}
