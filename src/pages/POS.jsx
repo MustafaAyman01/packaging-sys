@@ -10,6 +10,15 @@ import { printReceipt } from "../features/print/printReceipt";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
 
+const readDraft = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
 export function POS({ org, profile, data, update, toast, myRole, refreshData, setPage, viewOnly }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
@@ -19,7 +28,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const [busy, setBusy] = useState(false);
   const [lastClosedBalance, setLastClosedBalance] = useState(null);
 
-  const [cart, setCart] = useState([]);
+  const draftKey = `pos_draft:${org?.id || "org"}:${profile?.id || "user"}`;
+  const draftRef = useRef(undefined);
+  if (draftRef.current === undefined) draftRef.current = readDraft(draftKey) || null;
+  const draft = draftRef.current;
+  const [cart, setCart] = useState(() => (Array.isArray(draft?.cart) ? draft.cart : []));
   const [barcodeValue, setBarcodeValue] = useState("");
   const barcodeRef = useRef(null);
 
@@ -57,7 +70,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     loadState();
   }, []);
 
-  const addProductToCart = (product) => {
+  const addProductToCart = (product, initialQty = 0) => {
     if (!product || !product.is_active) return;
     setCart((prev) => {
       const existing = prev.find((l) => l.product_id === product.id);
@@ -74,7 +87,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           product_id: product.id,
           sku: product.sku,
           name: product.name,
-          quantity: 1,
+          quantity: initialQty,
           unit_price: product.sale_price || 0,
           discount_percent: 0,
         },
@@ -88,7 +101,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     if (!code) return;
     const product = data.products.find((p) => p.is_active && p.sku?.toLowerCase() === code.toLowerCase());
     if (product) {
-      addProductToCart(product);
+      addProductToCart(product, 1);
       setBarcodeValue("");
     } else {
       toast(`⚠️ مفيش منتج بالكود "${code}"`);
@@ -120,12 +133,27 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const cartTotal = cartSubtotal;
 
   const [showPay, setShowPay] = useState(false);
-  const [clientId, setClientId] = useState("");
-  const [paidAmount, setPaidAmount] = useState("");
-  const [payMethod, setPayMethod] = useState("cash");
+  const [clientId, setClientId] = useState(draft?.clientId || "");
+  const [paidAmount, setPaidAmount] = useState(draft?.paidAmount || "");
+  const [payMethod, setPayMethod] = useState(draft?.payMethod || "cash");
   const [saleBusy, setSaleBusy] = useState(false);
   const [pendingInvoiceId, setPendingInvoiceId] = useState(null);
   const [receipt, setReceipt] = useState(null);
+
+  // حفظ مسودة السلة تلقائيًا على الجهاز عشان ترجع زي ما كانت لو الصفحة اتقفلت
+  useEffect(() => {
+    try {
+      if (cart.length === 0) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, JSON.stringify({ cart, clientId, paidAmount, payMethod }));
+    } catch {
+      /* التخزين المحلي مش متاح */
+    }
+  }, [cart, clientId, paidAmount, payMethod, draftKey]);
+
+  useEffect(() => {
+    if (draft?.cart?.length) toast("تم استرجاع آخر سلة كنت شغال عليها ✓");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const ensureDefaultCashClient = async () => {
     const existing = data.clients.find((c) => c.name === DEFAULT_CASH_CLIENT_NAME && c.is_active);
@@ -623,7 +651,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         inputMode="decimal"
                         min="0"
                         step="any"
-                        value={l.qtyText ?? l.quantity}
+                        value={l.qtyText ?? (l.quantity > 0 ? l.quantity : "")}
                         placeholder={String(availableQty(l.product_id))}
                         title={`المتاح في المخزن: ${availableQty(l.product_id)}`}
                         onFocus={(e) => e.target.select()}
@@ -633,12 +661,12 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                           updateCartLine(l.product_id, { qtyText: raw, quantity: n > 0 ? n : 0 });
                         }}
                         onBlur={() => {
-                          // لو الخانة فاضية أو صفر نرجّع الكمية 1، وغير كده نحافظ على القيمة العشرية زي ما هي
+                          // الخانة الفاضية تفضل فاضية (والـ placeholder يعرض المتاح)، والقيمة العشرية تتحفظ زي ما هي
                           setCart((prev) =>
                             prev.map((x) => {
                               if (x.product_id !== l.product_id) return x;
                               const { qtyText, ...rest } = x;
-                              return { ...rest, quantity: x.quantity > 0 ? x.quantity : 1 };
+                              return rest;
                             })
                           );
                         }}
