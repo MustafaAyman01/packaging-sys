@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { sb } from "../services/supabaseClient";
+import { LOGO_SRC, BRAND_NAME } from "../constants/brand";
 
 export function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false); // عرض فقط: إظهار/إخفاء كلمة المرور
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const handleSignIn = async () => {
     setError("");
@@ -22,126 +25,83 @@ export function Login({ onLogin }) {
     onLogin(data.session);
   };
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg)",
-        fontFamily: "'IBM Plex Sans Arabic',sans-serif",
-        padding: 16,
-      }}
-    >
-      <div
-        className="card"
-        style={{
-          width: 400,
-          maxWidth: "100%",
-          padding: 0,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            background: "linear-gradient(135deg,var(--indigo,#2c3663),var(--indigo-deep,#191f3d))",
-            padding: "32px 28px",
-            textAlign: "center",
-            color: "#fff",
-          }}
-        >
-          <img
-            src="/unifra-logo.jpg"
-            alt="Unifra"
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 12,
-              objectFit: "cover",
-              margin: "0 auto",
-              display: "block",
-              boxShadow: "0 4px 16px rgba(0,0,0,.25)",
-            }}
-          />
-          <div
-            style={{
-              fontSize: 20,
-              fontWeight: 700,
-              marginTop: 12,
-              letterSpacing: "0.02em",
-            }}
-          >
-            Unifra
+    <div className="login-page">
+      <div className="login-shell">
+        <div className="login-brand">
+          <div className="login-logo-wrap">
+            {logoFailed ? (
+              <span className="login-wordmark">{BRAND_NAME}</span>
+            ) : (
+              <img
+                className="login-logo"
+                src={LOGO_SRC}
+                alt={BRAND_NAME}
+                draggable="false"
+                onError={() => setLogoFailed(true)}
+              />
+            )}
           </div>
-          <div
-            style={{
-              fontSize: 13,
-              opacity: 0.75,
-              marginTop: 4,
-            }}
-          >
-            نظام إدارة موارد المصانع
+          <div className="login-brand-text">
+            <div className="login-brand-name">{BRAND_NAME}</div>
+            <div className="login-brand-tagline">نظام إدارة موارد المصانع</div>
           </div>
         </div>
-        <div
-          className="card-body"
-          style={{
-            padding: 28,
-          }}
-        >
+
+        <div className="login-panel">
+          <h1 className="login-title">تسجيل الدخول</h1>
+          <p className="login-subtitle">ادخل بياناتك للمتابعة إلى مساحة العمل</p>
+
           <div className="form-group">
-            <label>البريد الإلكتروني</label>
+            <label htmlFor="login-email">البريد الإلكتروني</label>
             <input
+              id="login-email"
+              className="login-input-ltr"
               type="email"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSignIn()}
             />
           </div>
           <div className="form-group">
-            <label>كلمة المرور</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSignIn()}
-            />
+            <label htmlFor="login-password">كلمة المرور</label>
+            <div className="login-password-wrap">
+              <input
+                id="login-password"
+                className="login-input-ltr"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleSignIn()}
+              />
+              <button
+                type="button"
+                className="login-eye"
+                aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                {showPassword ? "🙈" : "👁️"}
+              </button>
+            </div>
           </div>
           {error && (
-            <div
-              className="alert"
-              style={{
-                background: "var(--red-bg)",
-                color: "var(--red)",
-                marginBottom: 12,
-                fontSize: 13,
-              }}
-            >
+            <div className="alert alert-danger login-alert" role="alert">
               {error}
             </div>
           )}
           <button
-            className="btn btn-primary"
-            style={{
-              width: "100%",
-              justifyContent: "center",
-              padding: "12px",
-            }}
+            className="btn btn-primary btn-lg btn-block login-submit"
             disabled={loading}
             onClick={handleSignIn}
           >
             {loading ? "جاري التحميل..." : "تسجيل الدخول"}
           </button>
-          <div
-            style={{
-              textAlign: "center",
-              marginTop: 18,
-              paddingTop: 14,
-              borderTop: "1px dashed var(--border2, #ddd)",
-              fontSize: 11,
-              color: "var(--text3)",
-            }}
-          >
+          <div className="login-footer">
             © {new Date().getFullYear()} Unifra ERP System — جميع الحقوق محفوظة
           </div>
         </div>

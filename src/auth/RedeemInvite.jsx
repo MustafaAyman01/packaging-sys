@@ -132,15 +132,7 @@ export function RedeemInvite() {
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               {error && (
-                <div
-                  className="alert"
-                  style={{
-                    background: "var(--red-bg)",
-                    color: "var(--red)",
-                    marginBottom: 12,
-                    fontSize: 13,
-                  }}
-                >
+                <div className="alert alert-danger" role="alert">
                   {error}
                 </div>
               )}
@@ -195,15 +187,7 @@ export function RedeemInvite() {
                 />
               </div>
               {error && (
-                <div
-                  className="alert"
-                  style={{
-                    background: "var(--red-bg)",
-                    color: "var(--red)",
-                    marginBottom: 12,
-                    fontSize: 13,
-                  }}
-                >
+                <div className="alert alert-danger" role="alert">
                   {error}
                 </div>
               )}

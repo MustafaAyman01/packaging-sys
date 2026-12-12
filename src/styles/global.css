@@ -2478,3 +2478,315 @@ tr:hover td {
     transition: none;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   شاشة الدخول (Login) بهوية Unifra — متسقة مع الـ Splash والثيمات (light/dark/pro)
+   خصائص منطقية عشان RTL، وتصميم موبايل أولًا ثم لوحتين على الديسكتوب.
+   ════════════════════════════════════════════════════════════════════════════ */
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(60% 50% at 50% 30%, color-mix(in srgb, var(--accent-brass) 10%, transparent), transparent 70%),
+    var(--bg);
+  font-family: "IBM Plex Sans Arabic", sans-serif;
+}
+.login-shell {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+}
+.login-logo-wrap {
+  flex-shrink: 0;
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: #fcfcfc;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.32); /* نفس معالجة الـ Splash: الصورة الأصلية فيها هامش أبيض واسع */
+  user-select: none;
+}
+.login-wordmark {
+  font-size: 15px;
+  font-weight: 800;
+  color: #2c3663;
+}
+.login-brand-name {
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.login-brand-tagline {
+  margin-top: 2px;
+  font-size: var(--fs-base);
+  opacity: 0.8;
+}
+.login-panel {
+  padding: var(--sp-6);
+}
+.login-title {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 800;
+  color: var(--text);
+}
+.login-subtitle {
+  margin: var(--sp-1) 0 var(--sp-5);
+  font-size: var(--fs-base);
+  color: var(--text2);
+}
+/* البريد وكلمة المرور بيتكتبوا LTR لكن بيبدأوا من جهة البداية (يمين في RTL) */
+.login-input-ltr {
+  direction: ltr;
+  text-align: start;
+}
+.login-input-ltr::placeholder {
+  direction: rtl;
+}
+.login-password-wrap {
+  position: relative;
+}
+.login-password-wrap .login-input-ltr {
+  padding-inline-end: 48px;
+}
+.login-eye {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 17px;
+  border-radius: var(--radius-sm);
+}
+.login-eye:focus-visible {
+  box-shadow: var(--ring);
+  outline: none;
+}
+.login-alert {
+  margin-bottom: var(--sp-3);
+}
+.login-submit {
+  min-height: 50px;
+  font-weight: 700;
+  justify-content: center;
+}
+.login-footer {
+  text-align: center;
+  margin-top: var(--sp-5);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--border2);
+  font-size: var(--fs-xs);
+  color: var(--text3);
+}
+/* ديسكتوب/تابلت عريض: لوحة الهوية بجانب نموذج الدخول */
+@media (min-width: 820px) {
+  .login-shell {
+    max-width: 860px;
+    display: grid;
+    grid-template-columns: 5fr 6fr;
+  }
+  .login-brand {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: var(--sp-5);
+    padding: var(--sp-8);
+  }
+  .login-logo-wrap {
+    width: clamp(132px, 14vw, 168px);
+    border-radius: 28px;
+  }
+  .login-brand-name {
+    font-size: var(--fs-2xl);
+  }
+  .login-panel {
+    padding: 48px var(--sp-8);
+    align-self: center;
+  }
+}
+@media (max-width: 380px) {
+  .login-panel {
+    padding: var(--sp-5) var(--sp-4);
+  }
+  .login-brand {
+    padding: var(--sp-4);
+  }
+}
+[data-theme="dark"] .login-shell {
+  background: var(--surface);
+}
+[data-theme="pro"] .login-shell {
+  border-color: var(--border);
+}
+[data-theme="pro"] .login-page {
+  background:
+    radial-gradient(60% 50% at 50% 30%, rgba(44, 95, 209, 0.09), transparent 70%),
+    var(--bg);
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   الحالات الفاضية الموحّدة + التنبيهات + الـ Toast + المودالات (تحسينات CSS)
+   ════════════════════════════════════════════════════════════════════════════ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  text-align: center;
+  padding: 44px var(--sp-5);
+  color: var(--text2);
+}
+.empty-state .icon {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--sp-2);
+  font-size: 32px;
+  line-height: 1;
+  opacity: 1;
+  background: var(--surface3);
+  border: 1px dashed var(--border2);
+  border-radius: 50%;
+  filter: saturate(0.85);
+}
+.empty-state p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--text2);
+}
+.empty-state .btn {
+  margin-top: var(--sp-3) !important;
+}
+[data-theme="pro"] .empty-state .icon {
+  background: var(--surface2);
+  border-color: var(--border2);
+}
+
+/* تنبيهات: أيقونة نوع الرسالة + تباين واضح، والنص يلتف بدون ما يخرج برّه */
+.alert {
+  display: flow-root;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-base);
+}
+.alert-success {
+  border-inline-start-color: var(--green);
+}
+.alert-danger {
+  border-inline-start-color: var(--red);
+  font-weight: 600;
+}
+.alert-warning {
+  border-inline-start-color: var(--amber);
+}
+.alert-info {
+  border-inline-start-color: var(--blue);
+}
+
+/* Toast: لون ونوع لكل حالة (نجاح/تحذير-خطأ/معلومة) */
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  border-inline-start: 4px solid var(--accent-brass);
+  overflow-wrap: anywhere;
+}
+.toast-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--accent-brass);
+}
+.toast-success {
+  border-inline-start-color: var(--green);
+}
+.toast-success .toast-icon {
+  background: var(--green);
+}
+.toast-error {
+  border-inline-start-color: var(--red);
+}
+.toast-error .toast-icon {
+  background: var(--red);
+}
+.toast-info {
+  border-inline-start-color: var(--blue);
+}
+.toast-info .toast-icon {
+  background: var(--blue);
+}
+@media (max-width: 880px) {
+  .toast {
+    bottom: calc(var(--sp-4) + env(safe-area-inset-bottom));
+    inset-inline: var(--sp-4);
+    left: var(--sp-4);
+    right: var(--sp-4);
+  }
+}
+
+/* مودالات/نوافذ التأكيد: عنوان واضح وأزرار أساسية بارزة وكاملة العرض على الموبايل */
+.modal-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.modal-footer .btn-primary,
+.modal-footer .btn-danger {
+  min-width: 110px;
+  font-weight: 700;
+}
+.modal-footer {
+  flex-wrap: wrap;
+}
+.close-btn:focus-visible,
+.modal-footer .btn:focus-visible {
+  box-shadow: var(--ring);
+  outline: none;
+}
