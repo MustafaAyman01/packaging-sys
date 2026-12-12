@@ -2790,3 +2790,68 @@ tr:hover td {
   box-shadow: var(--ring);
   outline: none;
 }
+
+/* ── نافذة اختيار مقاس الطباعة (A4 / إيصال) — متناسقة مع الثيمات + RTL ── */
+.print-size-modal {
+  max-width: 460px;
+}
+.print-size-hint {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-base);
+  color: var(--text2);
+}
+.print-size-options {
+  display: grid;
+  gap: var(--sp-3);
+}
+.print-size-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "icon name" "icon desc";
+  align-items: center;
+  column-gap: var(--sp-4);
+  row-gap: 2px;
+  width: 100%;
+  padding: var(--sp-4);
+  text-align: start;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1.5px solid var(--border2);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.print-size-option:hover {
+  border-color: var(--btn-primary);
+  background: var(--accent-light);
+}
+.print-size-option:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+  border-color: var(--btn-primary);
+}
+.print-size-icon {
+  grid-area: icon;
+  font-size: 30px;
+  line-height: 1;
+}
+.print-size-name {
+  grid-area: name;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.print-size-desc {
+  grid-area: desc;
+  font-size: var(--fs-sm);
+  color: var(--text3);
+  line-height: 1.5;
+}
+
+/* طباعة صفحة التطبيق نفسها (لو اتطبعت): نخفي نافذة الاختيار ومعها عناصر الواجهة */
+@media print {
+  .print-size-modal,
+  .toast {
+    display: none !important;
+  }
+}

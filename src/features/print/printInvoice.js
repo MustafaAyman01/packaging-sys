@@ -137,10 +137,19 @@ export function printInvoice(inv, data, org) {
   .sig-box{border:1px solid #e5e1d8;border-radius:6px;padding:6px 16px;font-size:10px;color:#9c9080;text-align:center;min-width:40mm}
   .sig-line{height:20px;border-bottom:1px solid #d4cfc4;margin-bottom:4px}
 
+  .items-table td,.items-table th,.party-detail,.notes-box,.brand-name,.t-row span,.t-final span{overflow-wrap:anywhere}
+  .items-table td,.t-val,.t-final span,.t-paid span,.t-remain span,.t-client-due span,.inv-num{font-variant-numeric:tabular-nums}
+
+  /* ─── A4 PRINT: ورقة A4 كاملة بهوامش من الـ .page نفسه (بدون صفحة فاضية زيادة) ─── */
+  @page{size:A4 portrait;margin:0}
   @media print{
+    html,body{width:210mm;background:#fff}
     body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .page{padding:8mm 10mm}
-    .no-screen{display:block}
+    .page{max-width:none;width:210mm;margin:0;padding:12mm 12mm;min-height:296mm}
+    .print-btn{display:none !important}
+    .items-table thead{display:table-header-group}
+    .items-table tr,.party,.totals,.bottom,.sig-box,.footer{break-inside:avoid;page-break-inside:avoid}
+    .bottom,.parties,.header{break-inside:avoid;page-break-inside:avoid}
   }
   .print-btn{position:fixed;bottom:20px;left:20px;background:#A9743E;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:14px;cursor:pointer;font-family:inherit;font-weight:600;box-shadow:0 4px 12px rgba(169,116,62,.4);z-index:99}
   .print-btn:hover{background:#0a5e5e}

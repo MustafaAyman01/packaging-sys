@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { StatusBadge } from "../components/StatusBadge";
-import { printInvoice } from "../features/print/printInvoice";
+import { printInvoiceBySize } from "../features/print/printInvoiceBySize";
+import { PrintSizeModal } from "../components/PrintSizeModal";
 import { generateId, fc, fd, today } from "../utils/format";
 import { STATUS_LABELS, TYPE_LABELS, PAYMENT_METHODS } from "../constants/labels";
 import { fetchNextInvoiceNumber } from "../services/sync";
@@ -20,6 +21,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [viewInv, setViewInv] = useState(null);
+  const [printTarget, setPrintTarget] = useState(null); // الفاتورة المعروض لها اختيار مقاس الطباعة (UI فقط)
   const [returnInv, setReturnInv] = useState(null);
   const [returnQtys, setReturnQtys] = useState({});
   const [form, setForm] = useState({});
@@ -776,7 +778,8 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                       </button>
                       <button
                         className="btn btn-secondary btn-sm"
-                        onClick={() => printInvoice(inv, data, org)}
+                        onClick={() => setPrintTarget(inv)}
+                        title="طباعة الفاتورة"
                       >
                         🖨️
                       </button>
@@ -1163,7 +1166,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   alignItems: "center",
                 }}
               >
-                <button className="btn btn-secondary btn-sm" onClick={() => printInvoice(viewInv, data, org)}>
+                <button className="btn btn-secondary btn-sm" onClick={() => setPrintTarget(viewInv)}>
                   🖨️ طباعة
                 </button>
                 <button
@@ -1625,6 +1628,18 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             </div>
           </div>
         </div>
+      )}
+
+      {printTarget && (
+        <PrintSizeModal
+          invoiceNumber={printTarget.invoice_number}
+          onClose={() => setPrintTarget(null)}
+          onSelect={(size) => {
+            const target = printTarget;
+            setPrintTarget(null);
+            printInvoiceBySize(target, data, org, size);
+          }}
+        />
       )}
     </div>
   );
