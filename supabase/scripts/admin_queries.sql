@@ -12,6 +12,8 @@
 --     بيفشل أو بيرجّع صفر صفوف (محميّ ضد التشغيل بالغلط).
 --   • الـ SQL Editor بيشتغل بصلاحية postgres (بيتخطى RLS)، و auth.uid() فيه = NULL،
 --     عشان كده التريجر prevent_self_privilege_escalation ما بيمنعش التعديلات الإدارية هنا.
+--   • مفتاح manufacturing (التصنيع) محتاج تشغيل migration واحد مرة واحدة:
+--     supabase/migrations/20261213000000_manufacturing_feature_flag.sql
 --   • الصلاحيات: أدوار المستخدمين المسموحة (profiles.role):
 --       owner | admin | accountant | sales | warehouse | staff
 --
@@ -33,8 +35,8 @@
 -- غيّر:  '<اسم المنشأة>'  → اسم المنشأة (بيتحفظ في name و name_ar زي التطبيق بالظبط).
 --        null::int         → عدد أيام فترة التجربة (مثلاً 14::int)، أو سيبه null = بدون انتهاء.
 -- الاستعلام بيرجّع org_id — انسخه واستخدمه في B2/B3 تحت.
--- التابات الافتراضية نفس create_organization_and_owner: core/hr/cash_vouchers/csv_import/
--- reports_advanced = مفعّلة، و eta_einvoice = مقفولة.
+-- التابات الافتراضية نفس create_organization_and_owner (بعد migration 20261213000000):
+-- core/manufacturing/hr/cash_vouchers/csv_import/reports_advanced = مفعّلة، و eta_einvoice = مقفولة.
 with p(org_name, trial_days) as (
   values ('<اسم المنشأة>', null::int)
 ),
@@ -50,7 +52,7 @@ flags as (
   insert into public.feature_flags (org_id, feature_key, enabled)
   select n.id, f.k, f.e
   from new_org n
-  cross join (values ('core', true), ('hr', true), ('cash_vouchers', true),
+  cross join (values ('core', true), ('manufacturing', true), ('hr', true), ('cash_vouchers', true),
                      ('csv_import', true), ('eta_einvoice', false), ('reports_advanced', true)) as f(k, e)
   returning org_id
 )
@@ -179,15 +181,16 @@ order by o.name, p.full_name;
 -- التحكم على مستوى المنشأة بيتم من جدول public.feature_flags (org_id, feature_key, enabled)
 -- ومفتاح الـ feature بيقفل/يفتح الشاشات التالية في القائمة الجانبية:
 --   core             → كل الشاشات الأساسية: dashboard, pos, invoices, clients, products, stock,
---                      manufacturing_orders (التصنيع), suppliers, payments, cash_register,
---                      expenses, activity_log, settings   ⚠️ لا تقفله (بيقفل التطبيق كله تقريبًا)
+--                      suppliers, payments, cash_register, expenses, activity_log, settings
+--                      ⚠️ لا تقفله (بيقفل التطبيق كله تقريبًا)
+--   manufacturing    → شاشة التصنيع (manufacturing_orders) — مفتاح مستقل (migration 20261213000000)
 --   hr               → شاشة الموارد البشرية (hr)
 --   cash_vouchers    → سندات القبض/الصرف (cash_vouchers)
 --   csv_import       → استيراد CSV (csv_import)
 --   reports_advanced → التقارير (reports)
 --   eta_einvoice     → الفاتورة الإلكترونية (مقفولة افتراضيًا)
--- ⚠️ التصنيع (manufacturing_orders) تابع لـ core، فمفيش طريقة لإخفائه لمنشأة كاملة من هنا؛
---    لإخفائه عن مستخدم/مستخدمين استخدم C4 (allowed_pages).
+-- ملحوظة: قفل manufacturing بيخفي الشاشة واختصاراتها في لوحة التحكم فقط؛ بيانات أوامر التصنيع
+--    وحسابات المخزون والتقارير ما بتتأثرش. وللتحكم في مستخدم واحد بس استخدم C4 (allowed_pages).
 -- أي مفتاح مالوش صف في feature_flags بياخد القيمة الافتراضية من التطبيق (core/hr/... = مفعّل).
 -- التغيير بيظهر للمستخدمين بعد إعادة تحميل الصفحة/تسجيل دخول جديد.
 
@@ -196,7 +199,7 @@ order by o.name, p.full_name;
 select k.feature_key,
        coalesce(f.enabled, k.default_enabled) as enabled,
        (f.id is null) as using_app_default
-from (values ('core', true), ('hr', true), ('cash_vouchers', true),
+from (values ('core', true), ('manufacturing', true), ('hr', true), ('cash_vouchers', true),
              ('csv_import', true), ('reports_advanced', true), ('eta_einvoice', false))
      as k(feature_key, default_enabled)
 left join public.feature_flags f
@@ -204,9 +207,10 @@ left join public.feature_flags f
 order by k.feature_key;
 
 -- ── C2) تفعيل أو إخفاء تاب واحد لمنشأة (Upsert) ─────────────────────────────────
--- غيّر:  '<ORG_ID>' ، 'hr' (المفتاح) ، true/false.
+-- غيّر:  '<ORG_ID>' ، 'manufacturing' (المفتاح: core/manufacturing/hr/cash_vouchers/csv_import/
+--        reports_advanced/eta_einvoice) ، true/false.  مثال هنا: إخفاء شاشة التصنيع للمنشأة.
 insert into public.feature_flags (org_id, feature_key, enabled)
-values ('<ORG_ID>'::uuid, 'hr', false)
+values ('<ORG_ID>'::uuid, 'manufacturing', false)
 on conflict (org_id, feature_key)
 do update set enabled = excluded.enabled, updated_at = now()
 returning org_id, feature_key, enabled;
@@ -217,13 +221,14 @@ with p(org_id) as (select '<ORG_ID>'::uuid)
 insert into public.feature_flags (org_id, feature_key, enabled)
 select p.org_id, v.k, v.e
 from p
-cross join (values ('hr', true), ('cash_vouchers', true), ('csv_import', false),
+cross join (values ('manufacturing', true), ('hr', true), ('cash_vouchers', true), ('csv_import', false),
                    ('reports_advanced', true), ('eta_einvoice', false)) as v(k, e)
 on conflict (org_id, feature_key)
 do update set enabled = excluded.enabled, updated_at = now()
 returning org_id, feature_key, enabled;
 
--- ── C4) إخفاء/إظهار شاشة (مثل التصنيع) لمستخدم واحد — عبر allowed_pages ─────────────
+-- ── C4) إخفاء/إظهار شاشة (مثل التصنيع) لمستخدم واحد فقط — عبر allowed_pages ──────────
+-- (لمنشأة كاملة استخدم C2 بدل ده)
 -- غيّر:  '<USER_ID>' ، اسم الشاشة (manufacturing_orders) ، المستوى (none/view/edit).
 -- ⚠️ لو allowed_pages = null (صلاحيات الدور الافتراضية) إضافة شاشة واحدة بتحوّله لقائمة مخصصة
 --    وباقي الشاشات تتمنع — ابدأ بـ (أ) تحت اللي بيبني القائمة من شاشات الدور أولًا.
@@ -368,11 +373,12 @@ from public.profiles p
 join auth.users u on u.id = p.id
 where lower(p.email) <> lower(u.email);
 
--- (3) منشآت ناقصها مفاتيح feature_flags (التطبيق بيستخدم القيم الافتراضية لحد ما تتضاف)
+-- (3) منشآت ناقصها مفاتيح feature_flags (التطبيق بيستخدم القيم الافتراضية لحد ما تتضاف).
+--     لو ظهر manufacturing ناقص لمنشآت قديمة: شغّل migration 20261213000000 (أو C2 لكل منشأة).
 select o.id as org_id, o.name,
        array_agg(k.feature_key order by k.feature_key) as missing_keys
 from public.organizations o
-cross join (values ('core'), ('hr'), ('cash_vouchers'), ('csv_import'),
+cross join (values ('core'), ('manufacturing'), ('hr'), ('cash_vouchers'), ('csv_import'),
                    ('reports_advanced'), ('eta_einvoice')) as k(feature_key)
 where not exists (select 1 from public.feature_flags f
                   where f.org_id = o.id and f.feature_key = k.feature_key)

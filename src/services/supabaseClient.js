@@ -13,6 +13,7 @@ export const sb = SUPABASE_ENABLED ? createClient(SUPABASE_URL, SUPABASE_ANON_KE
 // الصلاحيات الافتراضية المتاحة لما نبقى شغالين من غير Supabase / لما المؤسسة لسه معملهاش feature flags
 export const DEFAULT_FEATURES = {
   core: true,
+  manufacturing: true, // شاشة التصنيع (مفتاح مستقل؛ غير موجود = مفعّل)
   hr: true,
   cash_vouchers: true,
   csv_import: true,

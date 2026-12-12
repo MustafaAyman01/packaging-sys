@@ -7,7 +7,9 @@ import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
 import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
-export function Dashboard({ data, setPage, getStockQty, lang }) {
+export function Dashboard({ data, setPage, getStockQty, lang, features }) {
+  // لو شاشة التصنيع مقفولة للمنشأة (feature_flags.manufacturing = false) منعرضش اختصاراتها
+  const showMfg = features?.manufacturing !== false;
   const [lookupId, setLookupId] = useState("");
 
   const salesInvs = data.invoices.filter((i) => i.type === "sale" && i.status !== "cancelled");
@@ -182,15 +184,19 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
       bg: netProfit >= 0 ? "var(--green-bg)" : "var(--red-bg)",
       border: netProfit >= 0 ? "var(--green)" : "var(--red)",
     },
-    {
-      label: t("cards", "mfg_this_month", lang),
-      value: mfgThisMonth.length + " " + t("cards", "order_word", lang),
-      sub: `${mfgOrders.length} ${t("cards", "total_since_start", lang)}`,
-      icon: "🏗️",
-      bg: "var(--blue-bg)",
-      border: "var(--blue)",
-      onClick: () => setPage("manufacturing_orders"),
-    },
+    ...(showMfg
+      ? [
+          {
+            label: t("cards", "mfg_this_month", lang),
+            value: mfgThisMonth.length + " " + t("cards", "order_word", lang),
+            sub: `${mfgOrders.length} ${t("cards", "total_since_start", lang)}`,
+            icon: "🏗️",
+            bg: "var(--blue-bg)",
+            border: "var(--blue)",
+            onClick: () => setPage("manufacturing_orders"),
+          },
+        ]
+      : []),
     // كارت المخزون المنخفض بيظهر بس لو فيه صنف واحد على الأقل وصل للحد الأدنى
     ...(lowStock.length > 0
       ? [
@@ -220,9 +226,11 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
         <button className="btn btn-primary btn-sm" onClick={() => setPage("invoices")}>
           + فاتورة مبيعات
         </button>
-        <button className="btn btn-secondary btn-sm" onClick={() => setPage("manufacturing_orders")}>
-          + أمر تصنيع
-        </button>
+        {showMfg && (
+          <button className="btn btn-secondary btn-sm" onClick={() => setPage("manufacturing_orders")}>
+            + أمر تصنيع
+          </button>
+        )}
         <button className="btn btn-secondary btn-sm" onClick={() => setPage("stock")}>
           + حركة مخزون
         </button>

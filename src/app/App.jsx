@@ -481,7 +481,7 @@ export function App({ features, session, profile, trialEndsAt }) {
       id: "manufacturing_orders",
       icon: "🏗️",
       group: "inventory",
-      feature: "core",
+      feature: "manufacturing",
       roles: ["owner", "admin", "warehouse"],
     },
     {
@@ -587,7 +587,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     if (navItems.length && !navItems.find((n) => n.id === page)) setPage("dashboard");
   }, [features, myRole]);
   const pages = {
-    dashboard: <Dashboard data={data} setPage={setPage} getStockQty={getStockQty} lang={lang} />,
+    dashboard: <Dashboard data={data} setPage={setPage} getStockQty={getStockQty} lang={lang} features={features} />,
     products: (
       <Products data={data} update={update} updateStock={updateStock} getStockQty={getStockQty} toast={toast} lang={lang} />
     ),
