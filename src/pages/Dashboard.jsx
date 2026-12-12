@@ -4,6 +4,7 @@ import { ProductPicker } from "../components/ProductPicker";
 import { fc, fd, today } from "../utils/format";
 import { TYPE_LABELS } from "../constants/labels";
 import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
+import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
 export function Dashboard({ data, setPage, getStockQty, lang }) {
@@ -42,16 +43,15 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
 
   // بنحسب سندات القبض والصرف كمان عشان صافي الربح هنا يتفق مع نفس المعادلة
   // المستخدمة في صفحة التقارير (كانا بيختلفوا، وده كان بيدي رقمين مختلفين لنفس الشيء)
-  const totalVoucherReceipts = (data.cash_vouchers || [])
-    .filter((v) => v.type === "receipt")
-    .reduce((s, v) => s + v.amount, 0);
-  const totalVoucherPayments = (data.cash_vouchers || [])
-    .filter((v) => v.type === "payment")
-    .reduce((s, v) => s + v.amount, 0);
+  const profitVouchers = (data.cash_vouchers || []).filter((v) => !isReturnRefundVoucher(v));
+  const totalVoucherReceipts = profitVouchers.filter((v) => v.type === "receipt").reduce((s, v) => s + v.amount, 0);
+  const totalVoucherPayments = profitVouchers.filter((v) => v.type === "payment").reduce((s, v) => s + v.amount, 0);
+  const totalSalaryAdvDeductions = sumAdvanceDeductions(data.salary_payments);
   const netProfit =
     totalSales -
     totalPurchases -
     totalExpenses -
+    totalSalaryAdvDeductions -
     totalManufacturingCosts +
     totalVoucherReceipts -
     totalVoucherPayments;

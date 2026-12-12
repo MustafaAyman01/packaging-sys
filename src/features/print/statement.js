@@ -1,45 +1,99 @@
 import { fc, fd, today } from "../../utils/format";
 import { esc } from "./escape";
 
+// كشف الحساب — لازم الرصيد النهائي فيه يساوي getPartyBalance (utils/balance.js) بالظبط.
+// المرتجع بيقلل total_amount في الفاتورة نفسها ويحوّل أي زيادة مدفوعة لرد نقدي (سند) أو لرصيد دائن (دفعة "other")،
+// فلو عرضنا الفاتورة بإجماليها المعدّل + كل صفوف الدفعات كان الرصيد بيتحسب غلط (الزيادة بتتعد مرتين).
+// عشان كده الكشف بيعرض: الفاتورة بقيمتها الأصلية، المرتجع كسطر مستقل، الدفعات، وسطر "تسوية" لأي فرق بين
+// مجموع صفوف الدفعات المربوطة بالفاتورة وpaid_amount الحالي (رد نقدي أو رصيد محوّل).
 export function buildStatementEntries(party, partyType, data) {
   // partyType: "client" -> sale invoices, "supplier" -> purchase invoices
   const invType = partyType === "client" ? "sale" : "purchase";
   const idField = partyType === "client" ? "client_id" : "supplier_id";
-  const invoices = data.invoices.filter((i) => i[idField] === party.id && i.status !== "cancelled");
-  const invoiceIds = new Set(invoices.map((i) => i.id));
-  // دفعات مرتبطة بفاتورة معينة، بالإضافة لدفعات "على الحساب" غير مخصصة (invoice_id = null)
-  // ومربوطة مباشرة بهذا العميل/المورد عبر party_id
-  const payments = data.payments.filter(
-    (p) =>
-      invoiceIds.has(p.invoice_id) || (p.party_type === partyType && p.party_id === party.id && !p.invoice_id)
+  const invoices = data.invoices.filter(
+    (i) => i[idField] === party.id && i.type === invType && i.status !== "cancelled"
   );
+  const invoiceIds = new Set(invoices.map((i) => i.id));
+  const returnsByInvoice = {};
+  (data.invoice_returns || []).forEach((r) => {
+    if (!invoiceIds.has(r.invoice_id)) return;
+    (returnsByInvoice[r.invoice_id] = returnsByInvoice[r.invoice_id] || []).push(r);
+  });
+  const linkedPayments = data.payments.filter((p) => invoiceIds.has(p.invoice_id));
+  const unapplied = data.payments.filter(
+    (p) => !p.invoice_id && p.party_type === partyType && p.party_id === party.id
+  );
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const dayOf = (v) => (v ? String(v).slice(0, 10) : "");
+  const ORDER = { invoice: 0, return: 1, payment: 2, adjustment: 3 };
   const entries = [];
   invoices.forEach((inv) => {
+    const rets = returnsByInvoice[inv.id] || [];
+    const returnedValue = rets.reduce((s, r) => s + (r.total_amount || 0), 0);
+    const original = round2(inv.total_amount + returnedValue);
     entries.push({
       date: inv.invoice_date,
       type: "invoice",
       label: `فاتورة ${inv.invoice_number}`,
-      debit: invType === "sale" ? inv.total_amount : 0,
-      // عليه (مدين) — مستحق منه
-      credit: invType === "purchase" ? inv.total_amount : 0,
-      // عليه (دائن) — مستحق له
+      debit: invType === "sale" ? original : 0, // عليه (مدين) — مستحق منه
+      credit: invType === "purchase" ? original : 0, // عليه (دائن) — مستحق له
       ref: inv,
     });
+    rets.forEach((r) => {
+      entries.push({
+        date: dayOf(r.created_at) || inv.invoice_date,
+        type: "return",
+        label: `مرتجع — فاتورة ${inv.invoice_number}${r.reason ? ` (${r.reason})` : ""}`,
+        debit: invType === "purchase" ? r.total_amount : 0,
+        credit: invType === "sale" ? r.total_amount : 0,
+        ref: r,
+      });
+    });
+    const myPays = linkedPayments.filter((p) => p.invoice_id === inv.id);
+    const paysSum = myPays.reduce((s, p) => s + p.amount, 0);
+    const adj = round2(paysSum - inv.paid_amount);
+    if (Math.abs(adj) >= 0.01) {
+      const lastDate =
+        [...rets.map((r) => dayOf(r.created_at)), ...myPays.map((p) => p.payment_date), inv.invoice_date]
+          .filter(Boolean)
+          .sort()
+          .pop() || inv.invoice_date;
+      // adj > 0: مدفوعات مسجلة أكتر من المحسوب على الفاتورة (رد نقدي أو تحويل زيادة لرصيد) → بتزوّد الرصيد المستحق
+      entries.push({
+        date: lastDate,
+        type: "adjustment",
+        label: `تسوية مدفوعات — فاتورة ${inv.invoice_number} (رد نقدي/رصيد محوّل بعد مرتجع أو تعديل)`,
+        debit: invType === "sale" ? Math.max(adj, 0) : Math.max(-adj, 0),
+        credit: invType === "sale" ? Math.max(-adj, 0) : Math.max(adj, 0),
+        ref: inv,
+      });
+    }
+    myPays.forEach((p) => {
+      entries.push({
+        date: p.payment_date,
+        type: "payment",
+        label: `دفعة ${invType === "sale" ? "محصّلة" : "مدفوعة"} — فاتورة ${inv.invoice_number}`,
+        debit: invType === "purchase" ? p.amount : 0,
+        credit: invType === "sale" ? p.amount : 0,
+        ref: p,
+      });
+    });
   });
-  payments.forEach((p) => {
-    const inv = data.invoices.find((i) => i.id === p.invoice_id);
+  unapplied.forEach((p) => {
     entries.push({
       date: p.payment_date,
       type: "payment",
-      label: inv
-        ? `دفعة ${invType === "sale" ? "محصّلة" : "مدفوعة"} — فاتورة ${inv.invoice_number}`
-        : `دفعة ${invType === "sale" ? "محصّلة" : "مدفوعة"} — مقدم غير مخصص لفاتورة`,
+      label: `دفعة ${invType === "sale" ? "محصّلة" : "مدفوعة"} — ${
+        p.method === "other" && /مرتجع/.test(p.notes || "") ? "رصيد ناتج عن مرتجع" : "مقدم غير مخصص لفاتورة"
+      }`,
       debit: invType === "purchase" ? p.amount : 0,
       credit: invType === "sale" ? p.amount : 0,
       ref: p,
     });
   });
-  entries.sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.type === "invoice" ? -1 : 1));
+  entries.sort(
+    (a, b) => (a.date || "").localeCompare(b.date || "") || (ORDER[a.type] ?? 9) - (ORDER[b.type] ?? 9)
+  );
   let running = 0;
   entries.forEach((e) => {
     // للعميل: الفاتورة (مدين) بتزوّد المستحق منه، والدفعة (دائن) بتقلله.
@@ -47,7 +101,7 @@ export function buildStatementEntries(party, partyType, data) {
     // يعني الاتجاه هنا عكس العميل، فلازم نعكس المعادلة عشان "الرصيد" يفضل معناه
     // ثابت: موجب = مستحق منه/عليه، سالب = هو اللي له رصيد عندنا (دفع بزيادة).
     running += invType === "sale" ? e.debit - e.credit : e.credit - e.debit;
-    e.balance = running;
+    e.balance = Math.round(running * 100) / 100;
   });
   return entries;
 }

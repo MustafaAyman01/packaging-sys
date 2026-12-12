@@ -3,6 +3,7 @@ import { printDebtsSheet } from "../features/print/printDebtsSheet";
 import { fc, fd } from "../utils/format";
 import { getPartyBalance, getUnappliedMap } from "../utils/balance";
 import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
+import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
 export function Reports({ data, getStockQty, org, lang }) {
@@ -90,7 +91,9 @@ export function Reports({ data, getStockQty, org, lang }) {
   };
   const inRange = (dateStr, range) => {
     if (!dateStr) return false;
-    const d = new Date(dateStr);
+    // تواريخ YYYY-MM-DD بتتفسّر محليًا (مش UTC) عشان اليوم ما يزحش لفترة تانية بحسب المنطقة الزمنية
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr));
+    const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(dateStr);
     return d >= range.from && d <= range.to;
   };
   const range = getRange(period);
@@ -104,8 +107,11 @@ export function Reports({ data, getStockQty, org, lang }) {
   const purchCur = filterInvs(range, "purchase");
   const expCur = data.expenses.filter((e) => inRange(e.expense_date, range));
   const expPrev = data.expenses.filter((e) => inRange(e.expense_date, prevRange));
-  const vouchCur = (data.cash_vouchers || []).filter((v) => inRange(v.voucher_date, range));
-  const vouchPrev = (data.cash_vouchers || []).filter((v) => inRange(v.voucher_date, prevRange));
+  const profitVouchers = (data.cash_vouchers || []).filter((v) => !isReturnRefundVoucher(v));
+  const vouchCur = profitVouchers.filter((v) => inRange(v.voucher_date, range));
+  const vouchPrev = profitVouchers.filter((v) => inRange(v.voucher_date, prevRange));
+  const salAdvCur = sumAdvanceDeductions(data.salary_payments, (sp) => inRange(sp.payment_date, range));
+  const salAdvPrev = sumAdvanceDeductions(data.salary_payments, (sp) => inRange(sp.payment_date, prevRange));
   const sum = (arr, key) => arr.reduce((s, x) => s + (x[key] || 0), 0);
   // مصاريف التصنيع (مغسلة، قص، خياطة...) — مصروف نقدي حقيقي لازم يتخصم من صافي الربح
   // برضو، مش بس يزوّد تكلفة تقييم المخزون. متجمعوش مع تكلفة الخامة لأنها اتخصمت
@@ -142,9 +148,9 @@ export function Reports({ data, getStockQty, org, lang }) {
   const vReceiptsPrev = vouchPrev.filter((v) => v.type === "receipt").reduce((s, v) => s + v.amount, 0);
   const vPaymentsPrev = vouchPrev.filter((v) => v.type === "payment").reduce((s, v) => s + v.amount, 0);
   const grossCur = totalSalesCur - totalPurchCur;
-  const netCur = grossCur - totalExpCur - totalMfgCostsCur + vReceiptsCur - vPaymentsCur;
+  const netCur = grossCur - totalExpCur - salAdvCur - totalMfgCostsCur + vReceiptsCur - vPaymentsCur;
   const grossPrev = sum(salesPrev, "total_amount") - sum(filterInvs(prevRange, "purchase"), "total_amount");
-  const netPrev = grossPrev - totalExpPrev - totalMfgCostsPrev + vReceiptsPrev - vPaymentsPrev;
+  const netPrev = grossPrev - totalExpPrev - salAdvPrev - totalMfgCostsPrev + vReceiptsPrev - vPaymentsPrev;
   const collectedCur = salesCur.reduce((s, i) => s + i.paid_amount, 0);
   const collectedPrev = salesPrev.reduce((s, i) => s + i.paid_amount, 0);
 
@@ -520,7 +526,7 @@ export function Reports({ data, getStockQty, org, lang }) {
                 },
                 {
                   label: t("cards", "salaries_wages", lang),
-                  value: -totalSalariesExp,
+                  value: -(totalSalariesExp + salAdvCur),
                   color: "var(--red)",
                 },
                 {
@@ -528,6 +534,15 @@ export function Reports({ data, getStockQty, org, lang }) {
                   value: -(totalExpCur - totalSalariesExp),
                   color: "var(--red)",
                 },
+                ...(Math.abs(vReceiptsCur - vPaymentsCur) > 0.009
+                  ? [
+                      {
+                        label: "صافي سندات القبض والصرف (غير مرتجعات)",
+                        value: vReceiptsCur - vPaymentsCur,
+                        color: vReceiptsCur - vPaymentsCur >= 0 ? "var(--green)" : "var(--red)",
+                      },
+                    ]
+                  : []),
                 {
                   label: t("cards", "net_profit", lang),
                   value: netCur,
@@ -535,14 +550,14 @@ export function Reports({ data, getStockQty, org, lang }) {
                   bold: true,
                   large: true,
                 },
-              ].map((r, i) => (
+              ].map((r, i, arr) => (
                 <div
                   key={i}
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
                     padding: "10px 0",
-                    borderBottom: i < 6 ? "1px solid var(--border)" : "none",
+                    borderBottom: i < arr.length - 1 ? "1px solid var(--border)" : "none",
                     fontWeight: r.bold ? 700 : 400,
                   }}
                 >

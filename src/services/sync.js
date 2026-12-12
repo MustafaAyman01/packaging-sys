@@ -241,8 +241,15 @@ export async function fetchCloudData(orgId) {
       result[key] = [];
       return;
     }
-    result[key] = rows || [];
+    // عزل إضافي: لا نقبل أي صف org_id بتاعه مختلف حتى لو RLS اتعطّل أو اتظبط غلط
+    result[key] = (rows || []).filter((r) => r.org_id === undefined || r.org_id === orgId);
   });
+  // مرتجعات الفواتير — قراءة فقط (بتتكتب من RPC record_invoice_return بس). محتاجينها عشان كشف الحساب
+  // يعرض قيمة الفاتورة الأصلية والمرتجع كسطر منفصل بدل ما يختفي جوه إجمالي الفاتورة المعدّل.
+  // بنفلتر بـ org_id صراحةً (مش بس RLS) كطبقة عزل إضافية.
+  const returnsRes = await fetchAllRows("invoice_returns", orgId);
+  if (returnsRes.error) console.error("fetchCloudData error on invoice_returns", returnsRes.error);
+  result.invoice_returns = (returnsRes.data || []).filter((r) => r.org_id === orgId);
   if (result.invoices && result.invoices.length) {
     // ملحوظة: تعمّدنا عدم استخدام .in("invoice_id", invIds) هنا لأنه مع وجود
     // آلاف الفواتير، الرابط بيبقى طويل جدًا ويفشل بصمت (من غير أي رسالة خطأ).
