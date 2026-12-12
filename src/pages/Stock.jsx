@@ -163,7 +163,13 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
         // نفضّي الأصناف اللي اتطبّقت، ونسيب اللي فيها تعارض عشان تراجعها
         const conflictIds = new Set(conflicts.map((c) => c.product_id));
         setCounts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => conflictIds.has(id))));
-        refreshData && refreshData();
+        // تحديث تدريجي: أرصدة الأصناف المجرودة + حركات التسوية الجديدة بس
+        refreshData &&
+          refreshData({
+            stockProductIds: toApply.map((r) => r.id),
+            since: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+            sinceTables: ["stock_movements"],
+          });
       } catch (e) {
         toast(`⚠️ ${e.message}`);
       }

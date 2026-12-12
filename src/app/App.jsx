@@ -23,6 +23,8 @@ import { EMPTY_DATA_TEMPLATE } from "../constants/emptyDataTemplate";
 import { INITIAL_DATA } from "../constants/initialData";
 import {
   fetchCloudData,
+  fetchIncremental,
+  mergeRowsById,
   fetchStockLevels,
   logActivityRows,
   pushInitialData,
@@ -142,11 +144,24 @@ export function App({ features, session, profile, trialEndsAt }) {
   // تحديث هادئ للبيانات من غير ما نعرض شاشة تحميل كاملة — مخصوص للعمليات اللي
   // بتتم عن طريق RPC مباشرة (زي بيع POS) وبتحتاج الشاشات التانية (لوحة التحكم،
   // التقارير، الفواتير) تعرف بيها فورًا من غير ما الكاشير يعمل Reload يدوي.
-  const refreshCloudDataSilently = async () => {
+  // بدون spec: إعادة تحميل كاملة (للحالات النادرة). مع spec: تحديث تدريجي للصفوف المتأثرة بس
+  // (انظر fetchIncremental في sync.js) — ده اللي بنستخدمه بعد كل بيع/مرتجع/دفعة/جرد لتوفير الـ Egress.
+  const refreshCloudDataSilently = async (spec) => {
     if (!SUPABASE_ENABLED || !profile) return;
     try {
-      const cloud = await fetchCloudData(profile.org_id);
-      setData((d) => ({ ...d, ...cloud }));
+      if (!spec) {
+        const cloud = await fetchCloudData(profile.org_id);
+        setData((d) => ({ ...d, ...cloud }));
+        return;
+      }
+      const { merge, replace } = await fetchIncremental(profile.org_id, spec);
+      setData((d) => {
+        const next = { ...d, ...replace };
+        Object.keys(merge).forEach((k) => {
+          next[k] = mergeRowsById(next[k] || [], merge[k]);
+        });
+        return next;
+      });
     } catch (e) {
       console.error("Silent refresh error:", e);
     }

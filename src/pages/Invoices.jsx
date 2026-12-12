@@ -568,10 +568,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       });
       setQuickPayKey(generateId());
       toast(result?.status === "already_applied" ? "تم تسجيل هذه الدفعة مسبقًا ✓" : "تم تسجيل الدفعة ✓");
-      refreshData && (await refreshData());
+      refreshData && (await refreshData({ invoiceIds: [inv.id] }));
     } catch (e) {
       toast(`⚠️ ${e.message}`);
-      refreshData && refreshData();
+      refreshData && refreshData({ invoiceIds: [inv.id] });
     }
     setQuickPayBusy(false);
   };

@@ -19,6 +19,9 @@ const readDraft = (key) => {
   }
 };
 
+const CASH_SESSION_COLUMNS =
+  "id,status,opened_at,closed_at,opened_by,closed_by,opening_balance,expected_closing_balance,actual_closing_balance,difference,notes";
+
 export function POS({ org, profile, data, update, toast, myRole, refreshData, setPage, viewOnly }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null);
@@ -44,7 +47,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     try {
       const { data: openSessions, error } = await sb
         .from("cash_sessions")
-        .select("*")
+        .select(CASH_SESSION_COLUMNS)
         .eq("status", "open")
         .order("opened_at", { ascending: false })
         .limit(1);
@@ -200,6 +203,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     }
     const paid = +paidAmount || 0;
     const paidToRecord = Math.min(paid, cartTotal);
+    const saleStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString(); // هامش 2 دقيقة لفرق الساعات
     setSaleBusy(true);
     try {
       const { data: result, error } = await sb.rpc("create_invoice_with_effects", {
@@ -235,7 +239,14 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       setShowPay(false);
       setCart([]);
       toast(result.status === "already_applied" ? "تم رصد هذه العملية مسبقًا ✓" : "تمت عملية البيع ✓");
-      refreshData && refreshData();
+      // تحديث تدريجي: الفاتورة دي + بنودها + دفعاتها + أرصدة أصناف السلة + حركات المخزون الجديدة فقط
+      refreshData &&
+        refreshData({
+          invoiceIds: [pendingInvoiceId],
+          stockProductIds: cart.map((l) => l.product_id),
+          since: saleStartedAt,
+          sinceTables: ["stock_movements", "payments"],
+        });
     } catch (e) {
       toast(`⚠️ ${e.message}`);
     }
@@ -341,6 +352,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   const submitReturn = async () => {
     if (returnBusy) return;
+    const returnStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     const lines = Object.entries(returnQtys)
       .filter(([, qty]) => +qty > 0)
       .map(([invoice_item_id, qty]) => ({ invoice_item_id, quantity: +qty }));
@@ -370,7 +382,13 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             })`
       );
       setShowReturn(false);
-      refreshData && refreshData();
+      refreshData &&
+        refreshData({
+          invoiceIds: [returnInvoice.id],
+          stockProductIds: (returnInvoice.items || []).map((it) => it.product_id),
+          since: returnStartedAt,
+          sinceTables: ["stock_movements", "payments", "cash_vouchers", "invoice_returns"],
+        });
     } catch (e) {
       toast(`⚠️ ${e.message}`);
     }

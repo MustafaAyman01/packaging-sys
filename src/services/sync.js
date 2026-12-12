@@ -205,6 +205,20 @@ function pickFields(obj, fields) {
 // يجيب كل صفوف الجدول من غير ما يقف عند الحد الافتراضي (1000 صف) اللي بترجعه
 // Supabase/PostgREST تلقائيًا لأي سؤال عادي - بيقسم الطلب لدفعات (1000 كل مرة)
 // لحد ما يجيب كل البيانات فعليًا
+// أعمدة محددة للجداول الكبيرة/كثيرة الحركة بدل select("*") — بتوفّر Egress كبير (مثلاً eta_response JSON في الفواتير،
+// وidempotency_key/created_by في الدفعات). كل عمود هنا موجود فعلاً في الـ schema والواجهة بتستخدمه.
+const SELECT_COLUMNS = {
+  invoices:
+    "id,org_id,invoice_number,type,client_id,supplier_id,invoice_date,due_date,subtotal,discount_amount,tax_rate,tax_amount,total_amount,paid_amount,status,notes,created_at,updated_at",
+  payments:
+    "id,org_id,invoice_id,amount,payment_date,method,reference_number,notes,created_at,party_type,party_id",
+  stock_movements:
+    "id,org_id,product_id,movement_type,quantity,unit_cost,notes,reference_type,reference_id,created_at",
+  invoice_returns: "id,org_id,invoice_id,reason,total_amount,created_at",
+};
+const ITEM_COLUMNS = "id,invoice_id,product_id,quantity,unit_price,discount_percent,total_price,returned_quantity";
+const colsFor = (table) => SELECT_COLUMNS[table] || "*";
+
 async function fetchAllRows(table, orgId) {
   const pageSize = 1000;
   let from = 0;
@@ -212,8 +226,9 @@ async function fetchAllRows(table, orgId) {
   while (true) {
     const { data: rows, error } = await sb
       .from(table)
-      .select("*")
+      .select(colsFor(table))
       .eq("org_id", orgId)
+      .order("id") // ترتيب ثابت: من غيره الـ pagination ممكن يكرر/يفوّت صفوف بين الصفحات
       .range(from, from + pageSize - 1);
     if (error) return { data: null, error };
     all = all.concat(rows || []);
@@ -221,6 +236,47 @@ async function fetchAllRows(table, orgId) {
     from += pageSize;
   }
   return { data: all, error: null };
+}
+
+const mapItem = (it) => ({
+  id: it.id,
+  product_id: it.product_id,
+  quantity: it.quantity,
+  unit_price: it.unit_price,
+  discount_percent: it.discount_percent,
+  total_price: it.total_price,
+  returned_quantity: it.returned_quantity || 0,
+});
+function attachItems(invoices, items) {
+  const itemsByInvoice = new Map();
+  (items || []).forEach((it) => {
+    if (!itemsByInvoice.has(it.invoice_id)) itemsByInvoice.set(it.invoice_id, []);
+    itemsByInvoice.get(it.invoice_id).push(mapItem(it));
+  });
+  // بنربط البنود بفواتير منشأتنا المحمّلة بس (عزل إضافي فوق RLS)
+  return invoices.map((inv) => ({ ...inv, items: itemsByInvoice.get(inv.id) || [] }));
+}
+async function fetchAllInvoiceItems() {
+  // ملحوظة: تعمّدنا عدم استخدام .in("invoice_id", invIds) هنا لأنه مع وجود آلاف الفواتير الرابط بيبقى
+  // طويل جدًا ويفشل بصمت؛ بنعتمد على RLS لـ invoice_items + pagination بترتيب ثابت.
+  let items = [];
+  let from = 0;
+  const pageSize = 1000;
+  while (true) {
+    const { data: pageRows, error } = await sb
+      .from("invoice_items")
+      .select(ITEM_COLUMNS)
+      .order("id")
+      .range(from, from + pageSize - 1);
+    if (error) {
+      console.error("fetchCloudData error on invoice_items", error);
+      break;
+    }
+    items = items.concat(pageRows || []);
+    if (!pageRows || pageRows.length < pageSize) break;
+    from += pageSize;
+  }
+  return items;
 }
 
 // جلب أرصدة المخزون بس (بدل إعادة تحميل كل بيانات المنشأة) — بنستخدمه بعد تعديلات المخزون الذرّية.
@@ -233,7 +289,12 @@ export async function fetchStockLevels(orgId) {
 export async function fetchCloudData(orgId) {
   const result = {};
   const keys = Object.keys(SYNC_TABLES);
-  const responses = await Promise.all(keys.map((key) => fetchAllRows(SYNC_TABLES[key].table, orgId)));
+  // كل الطلبات بالتوازي (الجداول + المرتجعات + بنود الفواتير) بدل ما بنود الفواتير تستنى باقي الجداول
+  const [responses, returnsRes, allItems] = await Promise.all([
+    Promise.all(keys.map((key) => fetchAllRows(SYNC_TABLES[key].table, orgId))),
+    fetchAllRows("invoice_returns", orgId),
+    fetchAllInvoiceItems(),
+  ]);
   keys.forEach((key, i) => {
     const { data: rows, error } = responses[i];
     if (error) {
@@ -241,55 +302,109 @@ export async function fetchCloudData(orgId) {
       result[key] = [];
       return;
     }
-    // عزل إضافي: لا نقبل أي صف org_id بتاعه مختلف حتى لو RLS اتعطّل أو اتظبط غلط
+    // عزل إضافي: لا نقبل أي صف org_id بتاعه مختلف عن المنشأة حتى لو RLS اتعطّل أو اتظبط غلط
     result[key] = (rows || []).filter((r) => r.org_id === undefined || r.org_id === orgId);
   });
-  // مرتجعات الفواتير — قراءة فقط (بتتكتب من RPC record_invoice_return بس). محتاجينها عشان كشف الحساب
-  // يعرض قيمة الفاتورة الأصلية والمرتجع كسطر منفصل بدل ما يختفي جوه إجمالي الفاتورة المعدّل.
-  // بنفلتر بـ org_id صراحةً (مش بس RLS) كطبقة عزل إضافية.
-  const returnsRes = await fetchAllRows("invoice_returns", orgId);
+  // مرتجعات الفواتير — قراءة فقط (بتتكتب من RPC record_invoice_return بس)
   if (returnsRes.error) console.error("fetchCloudData error on invoice_returns", returnsRes.error);
   result.invoice_returns = (returnsRes.data || []).filter((r) => r.org_id === orgId);
   if (result.invoices && result.invoices.length) {
-    // ملحوظة: تعمّدنا عدم استخدام .in("invoice_id", invIds) هنا لأنه مع وجود
-    // آلاف الفواتير، الرابط بيبقى طويل جدًا ويفشل بصمت (من غير أي رسالة خطأ).
-    // بدل كده، بنعتمد على RLS policy بتاعة invoice_items نفسها (اللي أصلاً
-    // بتقصر النتيجة على فواتير نفس المنظمة فقط) من غير أي فلتر إضافي هنا،
-    // مع pagination عشان منقفش عند حد الـ 1000 صف الافتراضي هنا كمان
-    let items = [];
-    let itemsFrom = 0;
-    const itemsPageSize = 1000;
-    while (true) {
-      const { data: pageRows, error: itemsError } = await sb
-        .from("invoice_items")
-        .select("*")
-        .range(itemsFrom, itemsFrom + itemsPageSize - 1);
-      if (itemsError) {
-        console.error("fetchCloudData error on invoice_items", itemsError);
-        break;
-      }
-      items = items.concat(pageRows || []);
-      if (!pageRows || pageRows.length < itemsPageSize) break;
-      itemsFrom += itemsPageSize;
-    }
-    const itemsByInvoice = new Map();
-    (items || []).forEach((it) => {
-      if (!itemsByInvoice.has(it.invoice_id)) itemsByInvoice.set(it.invoice_id, []);
-      itemsByInvoice.get(it.invoice_id).push({
-        id: it.id,
-        product_id: it.product_id,
-        quantity: it.quantity,
-        unit_price: it.unit_price,
-        discount_percent: it.discount_percent,
-        total_price: it.total_price,
-      });
-    });
-    result.invoices = result.invoices.map((inv) => ({
-      ...inv,
-      items: itemsByInvoice.get(inv.id) || [],
-    }));
+    result.invoices = attachItems(result.invoices, allItems);
   }
   return result;
+}
+
+// ── تحديث تدريجي (Incremental) بعد العمليات اللي بتتم عبر RPC ──────────────────────────────
+// بدل إعادة تحميل كل الجداول بعد كل بيع/مرتجع/دفعة (وده كان بيسحب الفواتير والبنود والدفعات كلها كل مرة)،
+// بنجيب بس الصفوف اللي اتأثرت:
+//   invoiceIds       → الفواتير دي + بنودها + دفعاتها
+//   stockProductIds  → أرصدة المخزون للأصناف دي بس
+//   since + sinceTables → صفوف الجداول "اللي بتتضاف بس" (دفعات/حركات مخزون/سندات/مرتجعات) من وقت معيّن
+//   replaceTables    → جداول صغيرة بتتجاب كاملة (لو لازم)
+// الناتج: { merge: {key: rows}, replace: {key: rows} } والـ App بيدمجها بالـ id في الـ state.
+const SINCE_TABLES = {
+  payments: { table: "payments", key: "payments" },
+  stock_movements: { table: "stock_movements", key: "stock_movements" },
+  cash_vouchers: { table: "cash_vouchers", key: "cash_vouchers" },
+  invoice_returns: { table: "invoice_returns", key: "invoice_returns" },
+  expenses: { table: "expenses", key: "expenses" },
+};
+export async function fetchIncremental(orgId, spec = {}) {
+  const merge = {};
+  const replace = {};
+  const jobs = [];
+  const { invoiceIds = [], stockProductIds = [], since, sinceTables = [], replaceTables = [] } = spec;
+  const ids = [...new Set((invoiceIds || []).filter(Boolean))];
+  if (ids.length) {
+    jobs.push(
+      (async () => {
+        const [inv, items, pays] = await Promise.all([
+          sb.from("invoices").select(colsFor("invoices")).eq("org_id", orgId).in("id", ids),
+          sb.from("invoice_items").select(ITEM_COLUMNS).in("invoice_id", ids),
+          sb.from("payments").select(colsFor("payments")).eq("org_id", orgId).in("invoice_id", ids),
+        ]);
+        if (inv.error) throw inv.error;
+        if (items.error) throw items.error;
+        merge.invoices = attachItems(inv.data || [], items.data || []);
+        if (!pays.error) merge.payments = [...(merge.payments || []), ...(pays.data || [])];
+      })()
+    );
+  }
+  const pids = [...new Set((stockProductIds || []).filter(Boolean))];
+  if (pids.length) {
+    jobs.push(
+      (async () => {
+        const { data, error } = await sb
+          .from("stock_levels")
+          .select("*")
+          .eq("org_id", orgId)
+          .in("product_id", pids);
+        if (error) throw error;
+        merge.stock_levels = data || [];
+      })()
+    );
+  }
+  if (since) {
+    sinceTables.forEach((name) => {
+      const cfg = SINCE_TABLES[name];
+      if (!cfg) return;
+      jobs.push(
+        (async () => {
+          const { data, error } = await sb
+            .from(cfg.table)
+            .select(colsFor(cfg.table))
+            .eq("org_id", orgId)
+            .gte("created_at", since);
+          if (error) throw error;
+          merge[cfg.key] = [...(merge[cfg.key] || []), ...(data || [])];
+        })()
+      );
+    });
+  }
+  replaceTables.forEach((key) => {
+    const cfg = SYNC_TABLES[key];
+    if (!cfg) return;
+    jobs.push(
+      (async () => {
+        const { data, error } = await fetchAllRows(cfg.table, orgId);
+        if (error) throw error;
+        replace[key] = data || [];
+      })()
+    );
+  });
+  await Promise.all(jobs);
+  // عزل إضافي: نتجاهل أي صف من منشأة تانية
+  Object.keys(merge).forEach((k) => {
+    merge[k] = merge[k].filter((r) => r.org_id === undefined || r.org_id === orgId);
+  });
+  return { merge, replace };
+}
+// يدمج صفوف جديدة في قائمة موجودة بالـ id (تحديث لو موجود، إضافة لو جديد)
+export function mergeRowsById(existing, incoming) {
+  if (!incoming || !incoming.length) return existing;
+  const map = new Map((existing || []).map((r) => [r.id, r]));
+  incoming.forEach((r) => map.set(r.id, { ...(map.get(r.id) || {}), ...r }));
+  return Array.from(map.values());
 }
 export async function pushInitialData(orgId, localData) {
   const idMap = {};

@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { sb } from "../services/supabaseClient";
 import { fc, fd } from "../utils/format";
 
+const CASH_SESSION_COLUMNS =
+  "id,status,opened_at,closed_at,opened_by,closed_by,opening_balance,expected_closing_balance,actual_closing_balance,difference,notes";
+
 export function CashRegister({ toast, viewOnly }) {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState(null); // الجلسة المفتوحة حاليًا (لو موجودة)
@@ -49,7 +52,7 @@ export function CashRegister({ toast, viewOnly }) {
     try {
       const { data: openSessions, error } = await sb
         .from("cash_sessions")
-        .select("*")
+        .select(CASH_SESSION_COLUMNS)
         .eq("status", "open")
         .order("opened_at", { ascending: false })
         .limit(1);
@@ -72,7 +75,7 @@ export function CashRegister({ toast, viewOnly }) {
 
       const { data: historyData } = await sb
         .from("cash_sessions")
-        .select("*")
+        .select(CASH_SESSION_COLUMNS)
         .eq("status", "closed")
         .order("closed_at", { ascending: false })
         .limit(15);

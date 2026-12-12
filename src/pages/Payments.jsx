@@ -124,6 +124,7 @@ export function Payments({ data, update, toast, lang, refreshData }) {
       ({ allocations, unappliedAmount } = buildAllocations(partyType, partyId, amount));
     }
     setSaving(true);
+    const paymentStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     try {
       const { data: result, error } = await sb.rpc("record_payment", {
         p_idempotency_key: idemKey,
@@ -149,10 +150,16 @@ export function Payments({ data, update, toast, lang, refreshData }) {
         toast("تم تسجيل الدفعة وتوزيعها على الفواتير المستحقة تلقائيًا ✓");
       }
       resetForm();
-      refreshData && (await refreshData());
+      refreshData &&
+        (await refreshData({
+          invoiceIds: allocations.map((a) => a.invoice_id),
+          since: paymentStartedAt,
+          sinceTables: ["payments"],
+        }));
     } catch (e) {
       toast(`⚠️ ${e.message}`);
-      refreshData && refreshData();
+      // فشل (مثلاً بيانات قديمة): نحدّث الفواتير المعنية بس عشان الأرصدة تتصحح
+      refreshData && refreshData({ invoiceIds: allocations.map((a) => a.invoice_id) });
     }
     setSaving(false);
   };
