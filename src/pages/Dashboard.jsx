@@ -356,7 +356,7 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
                           style={{
                             fontWeight: 700,
                             whiteSpace: "nowrap",
-                            color: i.isOverdue ? "var(--red)" : "var(--amber)",
+                            color: i.isOverdue ? "var(--red-text)" : "var(--amber-text)",
                           }}
                         >
                           {fc(i.remaining)}
@@ -442,7 +442,7 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
                           style={{
                             fontWeight: 700,
                             whiteSpace: "nowrap",
-                            color: i.isOverdue ? "var(--red)" : "var(--amber)",
+                            color: i.isOverdue ? "var(--red-text)" : "var(--amber-text)",
                           }}
                         >
                           {fc(i.remaining)}
@@ -708,7 +708,7 @@ export function Dashboard({ data, setPage, getStockQty, lang }) {
                 و {activeProducts.length - stockOverview.length} منتج آخر —{" "}
                 <span
                   style={{
-                    color: "var(--accent)",
+                    color: "var(--accent-text)",
                     cursor: "pointer",
                   }}
                   onClick={() => setPage("products")}

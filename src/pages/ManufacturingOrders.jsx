@@ -415,7 +415,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
                   <td
                     style={{
                       fontWeight: 600,
-                      color: "var(--accent)",
+                      color: "var(--accent-text)",
                     }}
                   >
                     {fc(o.cost_per_unit)}
@@ -729,7 +729,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
                   <span>تكلفة القطعة الواحدة</span>
                   <span
                     style={{
-                      color: "var(--accent)",
+                      color: "var(--accent-text)",
                       fontSize: 17,
                     }}
                   >
@@ -949,7 +949,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
                 <span>تكلفة القطعة</span>
                 <span
                   style={{
-                    color: "var(--accent)",
+                    color: "var(--accent-text)",
                     fontSize: 17,
                   }}
                 >

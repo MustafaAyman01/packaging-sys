@@ -577,14 +577,14 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <span style={{ fontSize: 13, color: "var(--text3)" }}>الكاشير: {profile?.full_name || "—"}</span>
             <span style={{ fontSize: 12, color: "var(--text3)" }}>جلسة #{session.id.slice(0, 8)}</span>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div className="pos-actions">
             <button className="btn btn-secondary btn-sm" disabled={cart.length === 0} onClick={holdSale}>
               ⏸️ تعليق البيع
             </button>
             <button className="btn btn-secondary btn-sm" onClick={openHeldModal}>
               📋 البيعات المعلّقة {heldSales.length > 0 ? `(${heldSales.length})` : ""}
             </button>
-            <button className="btn btn-secondary btn-sm" onClick={openReturnModal}>
+            <button className="btn btn-return btn-sm" onClick={openReturnModal}>
               ↩️ مرتجع
             </button>
             <button
@@ -601,7 +601,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 16 }}>
+      <div className="pos-layout">
         <div className="card">
           <div className="card-body">
             <form onSubmit={handleBarcodeSubmit} style={{ marginBottom: 14 }}>
@@ -741,16 +741,16 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             )}
           </div>
           <div className="card-body">
-            <div className="totals-box">
+            <div className="pos-total-box">
               <div className="totals-row total">
                 <span>الإجمالي</span>
-                <span style={{ color: "var(--accent)", fontSize: 20 }}>{fc(cartTotal)}</span>
+                <span className="pos-total-amount">{fc(cartTotal)}</span>
               </div>
             </div>
             <button
-              className="btn btn-primary"
+              className="btn btn-primary btn-lg btn-block"
               disabled={cart.length === 0}
-              style={{ width: "100%", marginTop: 14, padding: "12px", fontSize: 15 }}
+              style={{ marginTop: 14 }}
               onClick={openPayModal}
             >
               💳 الدفع وإتمام البيع
@@ -781,7 +781,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               <div className="totals-box" style={{ marginBottom: 14 }}>
                 <div className="totals-row total">
                   <span>الإجمالي المطلوب</span>
-                  <span style={{ color: "var(--accent)" }}>{fc(cartTotal)}</span>
+                  <span style={{ color: "var(--accent-text)" }}>{fc(cartTotal)}</span>
                 </div>
               </div>
               <div className="form-row form-row-2">

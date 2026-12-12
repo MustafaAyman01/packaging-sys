@@ -1073,7 +1073,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   <span>الإجمالي النهائي</span>
                   <span
                     style={{
-                      color: "var(--accent)",
+                      color: "var(--accent-text)",
                       fontSize: 17,
                     }}
                   >
@@ -1327,7 +1327,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   <span>الإجمالي النهائي</span>
                   <span
                     style={{
-                      color: "var(--accent)",
+                      color: "var(--accent-text)",
                     }}
                   >
                     {fc(viewInv.total_amount)}

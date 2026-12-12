@@ -311,7 +311,7 @@ export function CashRegister({ toast, viewOnly }) {
                   <span>الرصيد المتوقع دلوقتي</span>
                   <span
                     style={{
-                      color: "var(--accent)",
+                      color: "var(--accent-text)",
                       fontSize: 17,
                     }}
                   >

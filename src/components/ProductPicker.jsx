@@ -188,7 +188,7 @@ export function ProductPicker({ products, units, value, onSelect, placeholder, r
                 cursor: "pointer",
                 fontSize: 13.5,
                 fontWeight: 500,
-                color: "var(--accent)",
+                color: "var(--accent-text)",
                 borderTop: results.length ? "1px solid var(--border)" : "none",
                 background: "var(--surface2)",
               }}
