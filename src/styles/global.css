@@ -1797,3 +1797,94 @@ tr:hover td {
     position: static;
   }
 }
+
+
+/* ── Splash screen (شاشة التحميل بعد تسجيل الدخول) ─────────────────────────── */
+.splash {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(60% 50% at 50% 38%, color-mix(in srgb, var(--accent-brass) 10%, transparent), transparent 70%),
+    var(--bg);
+  font-family: "IBM Plex Sans Arabic", sans-serif;
+  text-align: center;
+}
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 320px;
+}
+/* اللوجو JPG بخلفية فاتحة: بنحطه في بطاقة بيضاء بحواف مدوّرة عشان يظهر متناسق في الوضعين */
+.splash-logo-wrap {
+  width: clamp(132px, 38vw, 176px);
+  aspect-ratio: 1;
+  border-radius: 28px;
+  background: #fcfcfc;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: splash-pulse 2.4s ease-in-out infinite;
+}
+.splash-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(1.32); /* الصورة الأصلية فيها هامش أبيض واسع — بنقرّب عشان الشعار يملأ البطاقة */
+  user-select: none;
+}
+.splash-wordmark {
+  font-size: 28px;
+  font-weight: 800;
+  color: #2c3663;
+  letter-spacing: 0.02em;
+}
+.splash-text {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text2);
+}
+.splash-bar {
+  width: 160px;
+  max-width: 60vw;
+  height: 3px;
+  background: var(--border);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.splash-bar-fill {
+  height: 100%;
+  width: 40%;
+  background: var(--accent-brass);
+  border-radius: var(--radius-pill);
+  animation: splash-bar 1.5s ease-in-out infinite;
+}
+@keyframes splash-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: var(--shadow-md);
+  }
+  50% {
+    transform: scale(1.035);
+    box-shadow: var(--shadow-lg);
+  }
+}
+/* RTL: المؤشر بيتحرك من اليمين لليسار */
+@keyframes splash-bar {
+  0% {
+    transform: translateX(260%);
+  }
+  100% {
+    transform: translateX(-260%);
+  }
+}

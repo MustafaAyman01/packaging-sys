@@ -1,3 +1,4 @@
+import { SplashScreen } from "../components/SplashScreen";
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { Toast } from "../components/Toast";
 import { Dashboard } from "../pages/Dashboard";
@@ -661,59 +662,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     ),
   };
   if (!cloudReady) {
-    return (
-      <React.Fragment>
-        <style>{`@keyframes loading-bar{0%{transform:translateX(300%)}100%{transform:translateX(-400%)}}`}</style>
-        <div
-          style={{
-            minHeight: "100vh",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "var(--bg)",
-            fontFamily: "'IBM Plex Sans Arabic',sans-serif",
-            gap: 14,
-          }}
-        >
-          <div
-            style={{
-              fontSize: 38,
-            }}
-          >
-            👖
-          </div>
-          <div
-            style={{
-              fontSize: 14,
-              color: "var(--text2)",
-              fontWeight: 500,
-            }}
-          >
-            جاري تحميل البيانات…
-          </div>
-          <div
-            style={{
-              width: 180,
-              height: 3,
-              background: "var(--border)",
-              borderRadius: 99,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                width: "45%",
-                background: "var(--accent-brass)",
-                borderRadius: 99,
-                animation: "loading-bar 1.4s ease-in-out infinite",
-              }}
-            />
-          </div>
-        </div>
-      </React.Fragment>
-    );
+    return <SplashScreen />;
   }
   return (
     <React.Fragment>

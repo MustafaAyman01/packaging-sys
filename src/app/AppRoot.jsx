@@ -1,26 +1,14 @@
 import { useState, useEffect } from "react";
 import { sb, SUPABASE_ENABLED, DEFAULT_FEATURES } from "../services/supabaseClient";
 import { App } from "./App";
+import { SplashScreen } from "../components/SplashScreen";
 import { Login } from "../auth/Login";
 import { NoAccess } from "../auth/NoAccess";
 import { RedeemInvite } from "../auth/RedeemInvite";
 import { TrialExpired } from "../auth/TrialExpired";
 
 function LoadingScreen() {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg)",
-        fontFamily: "'IBM Plex Sans Arabic',sans-serif",
-      }}
-    >
-      ...جاري التحميل
-    </div>
-  );
+  return <SplashScreen />;
 }
 
 export function AppRoot() {
