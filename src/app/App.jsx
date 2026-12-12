@@ -595,10 +595,22 @@ export function App({ features, session, profile, trialEndsAt }) {
         setPage={setPage}
       />
     ),
-    invoices: <Invoices data={data} update={update} updateStock={updateStock} toast={toast} org={org} lang={lang} />,
+    invoices: (
+      <Invoices
+        data={data}
+        update={update}
+        updateStock={updateStock}
+        toast={toast}
+        org={org}
+        lang={lang}
+        refreshData={refreshCloudDataSilently}
+      />
+    ),
     clients: <Clients data={data} update={update} toast={toast} org={org} lang={lang} />,
     suppliers: <Suppliers data={data} update={update} toast={toast} org={org} lang={lang} />,
-    payments: <Payments data={data} update={update} toast={toast} lang={lang} />,
+    payments: (
+      <Payments data={data} update={update} toast={toast} lang={lang} refreshData={refreshCloudDataSilently} />
+    ),
     cash_vouchers: <CashVouchers data={data} update={update} toast={toast} lang={lang} />,
     cash_register: <CashRegister toast={toast} viewOnly={readOnly} />,
     pos: (

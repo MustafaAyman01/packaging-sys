@@ -6,10 +6,13 @@ import { printInvoice } from "../features/print/printInvoice";
 import { generateId, fc, fd, today } from "../utils/format";
 import { STATUS_LABELS, TYPE_LABELS, PAYMENT_METHODS } from "../constants/labels";
 import { fetchNextInvoiceNumber } from "../services/sync";
+import { sb } from "../services/supabaseClient";
 import { t } from "../i18n";
 import { getPartyBalance } from "../utils/balance";
 
-export function Invoices({ data, update, updateStock, toast, org, lang }) {
+export function Invoices({ data, update, updateStock, toast, org, lang, refreshData }) {
+  const [quickPayBusy, setQuickPayBusy] = useState(false);
+  const [quickPayKey, setQuickPayKey] = useState(() => generateId()); // idempotency: الضغط المتكرر لا يكرر الدفعة
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -531,47 +534,46 @@ export function Invoices({ data, update, updateStock, toast, org, lang }) {
   };
 
   // Quick payment from invoice view
-  const submitQuickPay = (inv) => {
+  const submitQuickPay = async (inv) => {
+    if (quickPayBusy) return;
     if (!quickPay.amount || +quickPay.amount <= 0) return;
-    const amount = Math.min(+quickPay.amount, inv.total_amount - inv.paid_amount);
-    const payment = {
-      ...quickPay,
-      id: generateId(),
-      invoice_id: inv.id,
-      amount,
-      created_at: today(),
-    };
-    update("payments", [...data.payments, payment]);
-    const newPaid = inv.paid_amount + amount;
-    const newStatus = newPaid >= inv.total_amount ? "paid" : "partial";
-    update(
-      "invoices",
-      data.invoices.map((i) =>
-        i.id === inv.id
-          ? {
-              ...i,
-              paid_amount: newPaid,
-              status: newStatus,
-            }
-          : i
-      )
-    );
-    setViewInv((v) =>
-      v
-        ? {
-            ...v,
-            paid_amount: newPaid,
-            status: newStatus,
-          }
-        : null
-    );
-    setQuickPay({
-      amount: "",
-      method: "cash",
-      reference_number: "",
-      notes: "",
-    });
-    toast("تم تسجيل الدفعة ✓");
+    const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
+    const amount = Math.round(Math.min(+quickPay.amount, due) * 100) / 100;
+    if (amount <= 0) {
+      toast("⚠️ الفاتورة مسددة بالكامل");
+      return;
+    }
+    setQuickPayBusy(true);
+    try {
+      const { data: result, error } = await sb.rpc("record_payment", {
+        p_idempotency_key: quickPayKey,
+        p_party_type: null,
+        p_party_id: null,
+        p_amount: amount,
+        p_payment_date: today(),
+        p_method: quickPay.method || "cash",
+        p_reference_number: quickPay.reference_number || "",
+        p_notes: quickPay.notes || "",
+        p_allocations: [{ id: generateId(), invoice_id: inv.id, amount }],
+      });
+      if (error) throw error;
+      const newPaid = inv.paid_amount + amount;
+      const newStatus = newPaid >= inv.total_amount - 0.01 ? "paid" : "partial";
+      setViewInv((v) => (v ? { ...v, paid_amount: Math.min(newPaid, v.total_amount), status: newStatus } : null));
+      setQuickPay({
+        amount: "",
+        method: "cash",
+        reference_number: "",
+        notes: "",
+      });
+      setQuickPayKey(generateId());
+      toast(result?.status === "already_applied" ? "تم تسجيل هذه الدفعة مسبقًا ✓" : "تم تسجيل الدفعة ✓");
+      refreshData && (await refreshData());
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+      refreshData && refreshData();
+    }
+    setQuickPayBusy(false);
   };
   const totals = calcTotals(items, form.discount_amount, form.tax_rate);
   const viewRemaining = viewInv ? viewInv.total_amount - viewInv.paid_amount : 0;

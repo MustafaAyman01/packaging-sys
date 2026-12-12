@@ -19,6 +19,8 @@ export const CLIENT_TYPE_LABELS = {
 
 export const PAYMENT_METHODS = {
   cash: "نقدي",
+  vodafone_cash: "فودافون كاش",
+  instapay: "إنستاباي",
   bank_transfer: "تحويل بنكي",
   check: "شيك",
   other: "أخرى",

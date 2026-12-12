@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
+import { sb } from "../services/supabaseClient";
 import { generateId, fc, fd, today } from "../utils/format";
 import { PAYMENT_METHODS } from "../constants/labels";
 import { getPartyBalance } from "../utils/balance";
 import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
 import { t } from "../i18n";
 
-export function Payments({ data, update, toast, lang }) {
+export function Payments({ data, update, toast, lang, refreshData }) {
+  const [saving, setSaving] = useState(false);
+  const [idemKey, setIdemKey] = useState(() => generateId()); // مفتاح idempotency لكل محاولة تسجيل — إعادة الضغط/إعادة الإرسال لا تكرر القيد
   const [showModal, setShowModal] = useState(false);
   const [mode, setMode] = useState("invoice"); // "invoice" | "account"
   const [editingPayment, setEditingPayment] = useState(null);
@@ -58,127 +61,25 @@ export function Payments({ data, update, toast, lang }) {
       )
       .sort((a, b) => (a.invoice_date || "").localeCompare(b.invoice_date || "")); // الأقدم أولًا
   };
-  // توزيع دفعة عامة على أقدم فواتير العميل/المورد المستحقة تلقائيًا (FIFO)
-  // تقليلًا للتدخل اليدوي — لا حاجة لتحديد كل فاتورة على حدة
-  const distributePaymentAcrossInvoices = (partyType, partyId, totalAmount, paymentMeta) => {
+  // توزيع دفعة عامة على أقدم فواتير العميل/المورد المستحقة (FIFO) — الحساب النهائي والتنفيذ على السيرفر (record_payment)
+  const buildAllocations = (partyType, partyId, totalAmount) => {
     let remaining = totalAmount;
-    const targets = unpaidForParty(partyType, partyId);
-    const newPayments = [];
-    const invoiceUpdates = {};
-    for (const inv of targets) {
-      if (remaining <= 0) break;
-      const due = inv.total_amount - inv.paid_amount;
+    const allocations = [];
+    for (const inv of unpaidForParty(partyType, partyId)) {
+      if (remaining <= 0.009) break;
+      const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
       const applied = Math.min(due, remaining);
-      remaining -= applied;
-      newPayments.push({
-        ...paymentMeta,
-        id: generateId(),
-        invoice_id: inv.id,
-        amount: applied,
-        created_at: today(),
-      });
-      invoiceUpdates[inv.id] = inv.paid_amount + applied;
+      if (applied <= 0.009) continue;
+      remaining = Math.round((remaining - applied) * 100) / 100;
+      allocations.push({ id: generateId(), invoice_id: inv.id, amount: applied });
     }
-    return {
-      newPayments,
-      invoiceUpdates,
-      unappliedAmount: remaining,
-    };
+    return { allocations, unappliedAmount: remaining };
   };
-  const savePayment = () => {
-    if (mode === "invoice") {
-      if (!form.invoice_id || !form.amount) {
-        toast("لازم تحدد الفاتورة والمبلغ");
-        return;
-      }
-      update("payments", [
-        ...data.payments,
-        {
-          invoice_id: form.invoice_id,
-          amount: +form.amount,
-          payment_date: form.payment_date,
-          method: form.method,
-          reference_number: form.reference_number,
-          notes: form.notes,
-          id: generateId(),
-          created_at: today(),
-        },
-      ]);
-      update(
-        "invoices",
-        data.invoices.map((inv) => {
-          if (inv.id !== form.invoice_id) return inv;
-          const newPaid = inv.paid_amount + +form.amount;
-          return {
-            ...inv,
-            paid_amount: newPaid,
-            status: newPaid >= inv.total_amount ? "paid" : "partial",
-          };
-        })
-      );
-      toast("تم تسجيل الدفعة ✓");
-    } else {
-      // دفعة على حساب عميل/مورد — بدون فاتورة محددة
-      if (!form.party_id || !form.amount || +form.amount <= 0) {
-        toast("لازم تحدد العميل/المورد والمبلغ");
-        return;
-      }
-      const { newPayments, invoiceUpdates, unappliedAmount } = distributePaymentAcrossInvoices(
-        form.party_type,
-        form.party_id,
-        +form.amount,
-        {
-          payment_date: form.payment_date,
-          method: form.method,
-          reference_number: form.reference_number,
-          notes: form.notes,
-          party_type: form.party_type,
-          party_id: form.party_id,
-        }
-      );
-      const allNewPayments = [...newPayments];
-      if (unappliedAmount > 0.01) {
-        allNewPayments.push({
-          id: generateId(),
-          invoice_id: null,
-          party_type: form.party_type,
-          party_id: form.party_id,
-          amount: unappliedAmount,
-          payment_date: form.payment_date,
-          method: form.method,
-          reference_number: form.reference_number,
-          notes: (form.notes || "") + " (مقدم غير مخصص لفاتورة)",
-          created_at: today(),
-        });
-      }
-      if (allNewPayments.length > 0) {
-        update("payments", [...data.payments, ...allNewPayments]);
-      }
-      if (Object.keys(invoiceUpdates).length > 0) {
-        update(
-          "invoices",
-          data.invoices.map((inv) =>
-            invoiceUpdates[inv.id] !== undefined
-              ? {
-                  ...inv,
-                  paid_amount: invoiceUpdates[inv.id],
-                  status: invoiceUpdates[inv.id] >= inv.total_amount ? "paid" : "partial",
-                }
-              : inv
-          )
-        );
-      }
-      if (unappliedAmount > 0.01) {
-        toast(
-          `تم توزيع ${fc(+form.amount - unappliedAmount)} على الفواتير المستحقة، وتسجيل ${fc(unappliedAmount)} كمقدم غير مخصص`
-        );
-      } else {
-        toast("تم تسجيل الدفعة وتوزيعها على الفواتير المستحقة تلقائيًا ✓");
-      }
-    }
+  const resetForm = () => {
     setShowModal(false);
     setInvoiceSearch("");
     setInvoicePickerOpen(false);
+    setIdemKey(generateId());
     setForm({
       invoice_id: "",
       party_type: "client",
@@ -189,6 +90,71 @@ export function Payments({ data, update, toast, lang }) {
       reference_number: "",
       notes: "",
     });
+  };
+  const savePayment = async () => {
+    if (saving) return;
+    const amount = Math.round(+form.amount * 100) / 100;
+    let partyType = null;
+    let partyId = null;
+    let allocations = [];
+    let unappliedAmount = 0;
+    if (mode === "invoice") {
+      if (!form.invoice_id || !amount || amount <= 0) {
+        toast("لازم تحدد الفاتورة والمبلغ");
+        return;
+      }
+      const inv = data.invoices.find((i) => i.id === form.invoice_id);
+      if (!inv) {
+        toast("⚠️ الفاتورة غير موجودة");
+        return;
+      }
+      const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
+      if (amount > due + 0.01) {
+        toast(`⚠️ المبلغ أكبر من المتبقي على الفاتورة (${fc(due)})`);
+        return;
+      }
+      allocations = [{ id: generateId(), invoice_id: inv.id, amount }];
+    } else {
+      if (!form.party_id || !amount || amount <= 0) {
+        toast("لازم تحدد العميل/المورد والمبلغ");
+        return;
+      }
+      partyType = form.party_type;
+      partyId = form.party_id;
+      ({ allocations, unappliedAmount } = buildAllocations(partyType, partyId, amount));
+    }
+    setSaving(true);
+    try {
+      const { data: result, error } = await sb.rpc("record_payment", {
+        p_idempotency_key: idemKey,
+        p_party_type: partyType,
+        p_party_id: partyId,
+        p_amount: amount,
+        p_payment_date: form.payment_date || today(),
+        p_method: form.method || "cash",
+        p_reference_number: form.reference_number || "",
+        p_notes: form.notes || "",
+        p_allocations: allocations,
+      });
+      if (error) throw error;
+      if (result?.status === "already_applied") {
+        toast("تم تسجيل هذه الدفعة مسبقًا ✓");
+      } else if (mode === "invoice") {
+        toast("تم تسجيل الدفعة ✓");
+      } else if (unappliedAmount > 0.01) {
+        toast(
+          `تم توزيع ${fc(amount - unappliedAmount)} على الفواتير المستحقة، وتسجيل ${fc(unappliedAmount)} كمقدم غير مخصص`
+        );
+      } else {
+        toast("تم تسجيل الدفعة وتوزيعها على الفواتير المستحقة تلقائيًا ✓");
+      }
+      resetForm();
+      refreshData && (await refreshData());
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+      refreshData && refreshData();
+    }
+    setSaving(false);
   };
   const partyName = (p) => {
     if (p.party_id) {
@@ -218,6 +184,13 @@ export function Payments({ data, update, toast, lang }) {
       return;
     }
     const p = editingPayment;
+    if (p.invoice_id) {
+      const invForEdit = data.invoices.find((i) => i.id === p.invoice_id);
+      if (invForEdit && invForEdit.paid_amount + (newAmount - p.amount) > invForEdit.total_amount + 0.01) {
+        toast("⚠️ المبلغ الجديد يتجاوز إجمالي الفاتورة");
+        return;
+      }
+    }
     const updatedPayment = {
       ...p,
       amount: newAmount,
@@ -740,7 +713,7 @@ export function Payments({ data, update, toast, lang }) {
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>
                 {t("actions", "cancel", lang)}
               </button>
-              <button className="btn btn-primary" onClick={savePayment}>
+              <button className="btn btn-primary" disabled={saving} onClick={savePayment}>
                 تسجيل
               </button>
             </div>
