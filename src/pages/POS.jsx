@@ -558,24 +558,13 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   return (
     <div>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "12px 18px",
-            flexWrap: "wrap",
-            gap: 10,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>
-              🧾 {org?.name_ar || org?.name || "نقطة البيع"}
-            </div>
+      <div className="card pos-header-card" style={{ marginBottom: 16 }}>
+        <div className="pos-header">
+          <div className="pos-header-info">
+            <div className="pos-header-name">🧾 {org?.name_ar || org?.name || "نقطة البيع"}</div>
             <span className="tag">🟢 الخزنة مفتوحة — من {fd(session.opened_at)}</span>
-            <span style={{ fontSize: 13, color: "var(--text3)" }}>الكاشير: {profile?.full_name || "—"}</span>
-            <span style={{ fontSize: 12, color: "var(--text3)" }}>جلسة #{session.id.slice(0, 8)}</span>
+            <span className="pos-meta">الكاشير: {profile?.full_name || "—"}</span>
+            <span className="pos-meta pos-meta-sm">جلسة #{session.id.slice(0, 8)}</span>
           </div>
           <div className="pos-actions">
             <button className="btn btn-secondary btn-sm" disabled={cart.length === 0} onClick={holdSale}>
@@ -602,41 +591,48 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       </div>
 
       <div className="pos-layout">
-        <div className="card">
+        <div className="card pos-cart-card">
           <div className="card-body">
-            <form onSubmit={handleBarcodeSubmit} style={{ marginBottom: 14 }}>
-              <input
-                ref={barcodeRef}
-                autoFocus
-                value={barcodeValue}
-                onChange={(e) => setBarcodeValue(e.target.value)}
-                placeholder="📷 امسح الباركود أو اكتب الكود واضغط Enter"
-                style={{ fontSize: 20, padding: "14px 16px", fontWeight: 600 }}
-              />
-            </form>
+            <div className="pos-search-panel">
+              <form onSubmit={handleBarcodeSubmit} className="pos-barcode-form">
+                <input
+                  ref={barcodeRef}
+                  autoFocus
+                  value={barcodeValue}
+                  onChange={(e) => setBarcodeValue(e.target.value)}
+                  placeholder="📷 امسح الباركود أو اكتب الكود واضغط Enter"
+                  className="pos-barcode-input"
+                />
+              </form>
 
-            <div style={{ fontSize: 11, color: "var(--text3)", marginBottom: 8 }}>
-              F2 بحث · F4 كمية · F6 خصم · F8 دفع · F9 إتمام البيع · Esc إلغاء/رجوع · Enter بعد التعديل = رجوع
-              للباركود
+              <div className="pos-shortcuts">
+                F2 بحث · F4 كمية · F6 خصم · F8 دفع · F9 إتمام البيع · Esc إلغاء/رجوع · Enter بعد التعديل =
+                رجوع للباركود
+              </div>
+
+              <div id="pos-search" className="pos-picker">
+                <ProductPicker
+                  products={data.products}
+                  units={data.units}
+                  value=""
+                  onSelect={(pid) => {
+                    const p = data.products.find((x) => x.id === pid);
+                    if (p) addProductToCart(p);
+                  }}
+                  placeholder="أو دوّر بالاسم يدويًا..."
+                  data={data}
+                  update={update}
+                  toast={toast}
+                />
+              </div>
             </div>
 
-            <div id="pos-search" style={{ marginBottom: 14 }}>
-              <ProductPicker
-                products={data.products}
-                units={data.units}
-                value=""
-                onSelect={(pid) => {
-                  const p = data.products.find((x) => x.id === pid);
-                  if (p) addProductToCart(p);
-                }}
-                placeholder="أو دوّر بالاسم يدويًا..."
-                data={data}
-                update={update}
-                toast={toast}
-              />
+            <div className="pos-cart-title">
+              <span>سلة البيع</span>
+              <span className="pos-cart-count">{cart.length} صنف</span>
             </div>
-
             <table
+              className="pos-cart-table"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && e.target.tagName === "INPUT") {
                   e.preventDefault();
@@ -657,12 +653,14 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               </thead>
               <tbody>
                 {cart.map((l) => (
-                  <tr key={l.product_id}>
-                    <td style={{ fontWeight: 500 }}>{l.name}</td>
-                    <td>
+                  <tr key={l.product_id} className="pos-cart-row">
+                    <td className="pos-cell-name" style={{ fontWeight: 500 }}>
+                      {l.name}
+                    </td>
+                    <td data-label="الكود" className="pos-cell-sku">
                       <code style={{ fontSize: 12 }}>{l.sku}</code>
                     </td>
-                    <td style={{ width: 110 }}>
+                    <td data-label="الكمية" style={{ width: 110 }}>
                       <input
                         data-pos-qty={l.product_id}
                         type="number"
@@ -690,7 +688,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         }}
                       />
                     </td>
-                    <td style={{ width: 120 }}>
+                    <td data-label="السعر" style={{ width: 120 }}>
                       <input
                         type="number"
                         min="0"
@@ -699,7 +697,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         onChange={(e) => updateCartLine(l.product_id, { unit_price: +e.target.value || 0 })}
                       />
                     </td>
-                    <td style={{ width: 100 }}>
+                    <td data-label="خصم %" style={{ width: 100 }}>
                       <input
                         data-pos-disc={l.product_id}
                         type="number"
@@ -712,8 +710,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         }
                       />
                     </td>
-                    <td style={{ fontWeight: 600 }}>{fc(lineTotal(l))}</td>
-                    <td>
+                    <td data-label="الإجمالي" className="pos-cell-total" style={{ fontWeight: 600 }}>
+                      {fc(lineTotal(l))}
+                    </td>
+                    <td className="pos-cell-remove">
                       <button className="btn btn-danger btn-sm" onClick={() => removeCartLine(l.product_id)}>
                         ✕
                       </button>
@@ -731,9 +731,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           </div>
         </div>
 
-        <div className="card">
+        <div className="card pos-summary-card">
           <div className="card-header">
-            <span className="card-title">الإجمالي</span>
+            <span className="card-title">ملخص البيع</span>
             {cart.length > 0 && (
               <button className="btn btn-secondary btn-sm" onClick={clearCart}>
                 تفريغ السلة
@@ -742,15 +742,18 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
           </div>
           <div className="card-body">
             <div className="pos-total-box">
+              <div className="totals-row pos-items-row">
+                <span>عدد الأصناف</span>
+                <span className="num">{cart.length}</span>
+              </div>
               <div className="totals-row total">
                 <span>الإجمالي</span>
                 <span className="pos-total-amount">{fc(cartTotal)}</span>
               </div>
             </div>
             <button
-              className="btn btn-primary btn-lg btn-block"
+              className="btn btn-primary btn-lg btn-block pos-pay-btn"
               disabled={cart.length === 0}
-              style={{ marginTop: 14 }}
               onClick={openPayModal}
             >
               💳 الدفع وإتمام البيع
@@ -761,7 +764,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
       {showPay && (
         <div className="modal-overlay">
-          <div className="modal">
+          <div className="modal pos-modal">
             <div className="modal-header">
               <span className="modal-title">الدفع وإتمام البيع</span>
               <button className="close-btn" onClick={() => setShowPay(false)}>
@@ -778,10 +781,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                   placeholder="دوّر على عميل أو سيب العميل النقدي الافتراضي..."
                 />
               </div>
-              <div className="totals-box" style={{ marginBottom: 14 }}>
+              <div className="totals-box pos-pay-total" style={{ marginBottom: 14 }}>
                 <div className="totals-row total">
                   <span>الإجمالي المطلوب</span>
-                  <span style={{ color: "var(--accent-text)" }}>{fc(cartTotal)}</span>
+                  <span className="pos-total-amount">{fc(cartTotal)}</span>
                 </div>
               </div>
               <div className="form-row form-row-2">
@@ -806,12 +809,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                 </div>
               </div>
               {payMethod === "cash" && +paidAmount > cartTotal && (
-                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--green)" }}>
-                  الباقي للعميل (Change): {fc(+paidAmount - cartTotal)}
-                </div>
+                <div className="pos-change-line">الباقي للعميل (Change): {fc(+paidAmount - cartTotal)}</div>
               )}
               {+paidAmount < cartTotal && (
-                <div style={{ fontSize: 13, color: "var(--text3)" }}>
+                <div className="pos-remaining-line">
                   متبقي على العميل: {fc(cartTotal - (+paidAmount || 0))}
                 </div>
               )}
