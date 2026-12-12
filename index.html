@@ -9,7 +9,7 @@
       (function () {
         try {
           var t = localStorage.getItem("theme");
-          if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+          if (t === "dark" || t === "pro") document.documentElement.setAttribute("data-theme", t);
         } catch (e) {}
       })();
     </script>

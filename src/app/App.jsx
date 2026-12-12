@@ -50,7 +50,8 @@ export function App({ features, session, profile, trialEndsAt }) {
   }, [sidebarOpen]);
   const [theme, setTheme] = useState(() => {
     try {
-      return localStorage.getItem("theme") === "dark" ? "dark" : "light";
+      const saved = localStorage.getItem("theme");
+      return saved === "dark" || saved === "pro" ? saved : "light";
     } catch {
       return "light";
     }
@@ -62,6 +63,8 @@ export function App({ features, session, profile, trialEndsAt }) {
     } catch {}
   }, [theme]);
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  // ثيم Pro خيار إضافي: الضغطة الأولى بتفعّله، والتانية بترجّع للفاتح (نفس آلية الحفظ في localStorage)
+  const toggleProTheme = () => setTheme((t) => (t === "pro" ? "light" : "pro"));
   const [org, setOrg] = useState(null);
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_STORAGE_KEY) || "ar");
   const toggleLang = () => {
@@ -951,6 +954,15 @@ export function App({ features, session, profile, trialEndsAt }) {
                 aria-label="تبديل الثيم"
               >
                 {theme === "dark" ? "☀️" : "🌙"}
+              </button>
+              <button
+                className="theme-toggle theme-toggle-pro"
+                onClick={toggleProTheme}
+                title={theme === "pro" ? "الرجوع للثيم الفاتح" : "تفعيل ثيم Pro"}
+                aria-label="ثيم Pro"
+                aria-pressed={theme === "pro"}
+              >
+                Pro
               </button>
               {profile && (
                 <span

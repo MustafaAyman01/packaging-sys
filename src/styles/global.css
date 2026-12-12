@@ -1888,3 +1888,239 @@ tr:hover td {
     transform: translateX(-260%);
   }
 }
+
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ثيم Pro (Executive) — خيار إضافي بجانب Light وDark
+   data-theme="pro": رمادي بارد هادئ + كحلي عميق + أزرق احترافي، كروت بحدود خفيفة.
+   متغيرات وكلاسات فقط — لا علاقة له بالحسابات أو الاستعلامات أو المزامنة.
+   ════════════════════════════════════════════════════════════════════════════ */
+[data-theme="pro"] {
+  color-scheme: light;
+
+  /* أسطح محايدة باردة */
+  --bg: #f2f4f8;
+  --surface: #ffffff;
+  --surface2: #f7f9fc;
+  --surface3: #ebeff5;
+  --surface-hover: #f4f7fc;
+  --border: #e0e5ee;
+  --border2: #c9d1de;
+
+  /* نصوص: تباين عالي */
+  --text: #0f1a2b;
+  --text2: #44526a;
+  --text3: #5d6a80;
+
+  /* الهوية: كحلي عميق (سايدبار) + أزرق تنفيذي (تفاعل) */
+  --accent: #14233b;
+  --accent2: #0b1626;
+  --accent-text: #14233b;
+  --accent-brass: #2c5fd1;
+  --accent-brass2: #2248a6;
+  --accent-light: #e8eefb;
+  --btn-primary: #1f4fc4;
+  --btn-primary-hover: #173f9d;
+  --btn-primary-text: #ffffff;
+  --ring: 0 0 0 3px rgba(44, 95, 209, 0.28);
+
+  /* حالات متناسقة بتباين واضح */
+  --green: #178a4f;
+  --green-bg: #e7f6ee;
+  --green-border: #b4e0c7;
+  --green-hover: #d6efe1;
+  --green-text: #11643a;
+  --red: #c42b39;
+  --red-bg: #fdecee;
+  --red-border: #f4bcc2;
+  --red-hover: #fadadd;
+  --red-text: #9b1c2a;
+  --amber: #b7761a;
+  --amber-bg: #fdf3df;
+  --amber-border: #efd297;
+  --amber-text: #7a4a08;
+  --blue: #2c5fd1;
+  --blue-bg: #e8eefb;
+  --blue-text: #1f3f95;
+  --blue-border: #b8c9ef;
+
+  /* شكل أدق: زوايا أصغر وظلال خفيفة (الاعتماد على الحدود مش الظل) */
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-xs: 0 1px 1px rgba(15, 26, 43, 0.05);
+  --shadow: 0 1px 2px rgba(15, 26, 43, 0.05), 0 1px 3px rgba(15, 26, 43, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 26, 43, 0.1);
+  --shadow-lg: 0 18px 48px rgba(15, 26, 43, 0.2);
+}
+
+/* أرقام ومبالغ: عرض ثابت + أرقام مصطفّة (tabular-nums) في كل مكان فيه رقم */
+[data-theme="pro"] td,
+[data-theme="pro"] th,
+[data-theme="pro"] .totals-row,
+[data-theme="pro"] .stat-value,
+[data-theme="pro"] .stat-sub,
+[data-theme="pro"] .badge,
+[data-theme="pro"] .pos-total-amount,
+[data-theme="pro"] code,
+[data-theme="pro"] input[type="number"],
+[data-theme="pro"] .nav-item,
+[data-theme="pro"] .tag {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* كروت: حدود واضحة خفيفة وظل شبه معدوم */
+[data-theme="pro"] .card,
+[data-theme="pro"] .stat-card {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+}
+[data-theme="pro"] .stat-card {
+  border-right: 3px solid var(--accent-brass);
+}
+[data-theme="pro"] .stat-card:hover,
+[data-theme="pro"] .card:hover {
+  box-shadow: var(--shadow);
+}
+[data-theme="pro"] .card-header {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="pro"] .stat-value {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* جداول: ترويسة هادية بخلفية فاتحة وخطوط فاصلة رفيعة */
+[data-theme="pro"] th {
+  background: var(--surface2);
+  color: var(--text2);
+  font-weight: 700;
+  border-bottom: 1px solid var(--border2);
+}
+[data-theme="pro"] td {
+  border-bottom: 1px solid var(--border);
+}
+[data-theme="pro"] tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--surface2) 55%, transparent);
+}
+[data-theme="pro"] tr:hover td {
+  background: var(--surface-hover);
+}
+
+/* حقول وأزرار */
+[data-theme="pro"] input,
+[data-theme="pro"] select,
+[data-theme="pro"] textarea {
+  background: var(--surface);
+  border-color: var(--border2);
+}
+[data-theme="pro"] input:focus,
+[data-theme="pro"] select:focus,
+[data-theme="pro"] textarea:focus {
+  border-color: var(--accent-brass);
+  box-shadow: var(--ring);
+}
+[data-theme="pro"] .btn-primary {
+  box-shadow: 0 1px 2px rgba(15, 26, 43, 0.18);
+}
+[data-theme="pro"] .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 3px 10px rgba(31, 79, 196, 0.32);
+}
+[data-theme="pro"] .btn-secondary {
+  background: var(--surface);
+  border-color: var(--border2);
+  color: var(--text);
+}
+[data-theme="pro"] .btn-secondary:hover:not(:disabled) {
+  background: var(--surface3);
+  border-color: var(--accent-brass);
+}
+[data-theme="pro"] .btn-danger,
+[data-theme="pro"] .btn-success,
+[data-theme="pro"] .btn-return {
+  font-weight: 700;
+}
+[data-theme="pro"] ::selection {
+  background: rgba(44, 95, 209, 0.25);
+}
+
+/* سايدبار كحلي مسطّح + عنصر نشط أزرق */
+[data-theme="pro"] .sidebar {
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent2) 100%);
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.04) inset;
+}
+[data-theme="pro"] .logo-icon {
+  background: var(--accent-brass);
+  box-shadow: 0 2px 8px rgba(44, 95, 209, 0.45);
+}
+[data-theme="pro"] .nav-item.active {
+  background: var(--btn-primary);
+  color: #fff;
+  box-shadow: none;
+}
+[data-theme="pro"] .nav-item:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* شريط علوي أبيض نظيف */
+[data-theme="pro"] .topbar {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-bottom: 1px solid var(--border);
+}
+
+/* تبويبات ومودال وتنبيهات */
+[data-theme="pro"] .tab.active {
+  color: var(--accent-brass2);
+  border-bottom-color: var(--accent-brass);
+  background: var(--accent-light);
+}
+[data-theme="pro"] .modal {
+  border: 1px solid var(--border);
+}
+[data-theme="pro"] .modal-footer {
+  background: var(--surface2);
+}
+[data-theme="pro"] .alert {
+  border-width: 1px;
+  border-inline-start-width: 4px;
+}
+[data-theme="pro"] .totals-box {
+  background: var(--surface2);
+}
+[data-theme="pro"] .progress-fill {
+  background-color: var(--accent-brass);
+}
+
+/* كاشير + شاشة التحميل داخل الثيم */
+[data-theme="pro"] .pos-total-box {
+  background: var(--accent-light);
+  border-color: var(--blue-border);
+}
+[data-theme="pro"] .splash {
+  background:
+    radial-gradient(60% 50% at 50% 38%, rgba(44, 95, 209, 0.09), transparent 70%),
+    var(--bg);
+}
+
+/* زر اختيار ثيم Pro في الشريط العلوي */
+.theme-toggle-pro {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.theme-toggle-pro[aria-pressed="true"] {
+  background: var(--accent-brass);
+  border-color: var(--accent-brass);
+  color: #fff;
+}
+.theme-toggle-pro[aria-pressed="true"]:hover {
+  background: var(--accent-brass2);
+  color: #fff;
+}
