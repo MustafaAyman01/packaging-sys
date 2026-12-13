@@ -7,6 +7,56 @@ import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
 import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
+// كارت مؤشر أداء بوجهين: الأمامي (الرقم) والخلفي (التفاصيل + فتح الصفحة).
+// الضغط أو Enter/Space يقلب الكارت، وتنسيقه في global.css تحت .kpi-card. عرض فقط بدون أي منطق بيانات.
+function KpiCard({ stat: s, lang }) {
+  const [flipped, setFlipped] = useState(false);
+  const toggle = () => setFlipped((f) => !f);
+  return (
+    <div
+      className={"stat-card kpi-card" + (flipped ? " is-flipped" : "")}
+      style={{ borderRightColor: s.border || "var(--accent-brass)" }}
+    >
+      <button
+        type="button"
+        className="kpi-face kpi-front"
+        onClick={toggle}
+        aria-pressed={flipped}
+        aria-label={`${s.label}: ${s.value}. ${t("cards", "kpi_flip_hint", lang)}`}
+        tabIndex={flipped ? -1 : 0}
+      >
+        <span className="stat-icon" style={{ background: s.bg }} aria-hidden="true">
+          {s.icon}
+        </span>
+        <span className="stat-label">{s.label}</span>
+        <span className="stat-value" title={s.value}>
+          {s.value}
+        </span>
+        <span className="kpi-flip-mark" aria-hidden="true">
+          ↻
+        </span>
+      </button>
+      <div className="kpi-face kpi-back">
+        <button
+          type="button"
+          className="kpi-back-main"
+          onClick={toggle}
+          aria-pressed={flipped}
+          tabIndex={flipped ? 0 : -1}
+        >
+          <span className="stat-label">{s.label}</span>
+          <span className="kpi-back-sub">{s.sub}</span>
+        </button>
+        {s.onClick && (
+          <button type="button" className="kpi-open" onClick={s.onClick} tabIndex={flipped ? 0 : -1}>
+            {t("cards", "kpi_open_page", lang)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({ data, setPage, getStockQty, lang, features }) {
   // لو شاشة التصنيع مقفولة للمنشأة (feature_flags.manufacturing = false) منعرضش اختصاراتها
   const showMfg = features?.manufacturing !== false;
@@ -46,8 +96,12 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
   // بنحسب سندات القبض والصرف كمان عشان صافي الربح هنا يتفق مع نفس المعادلة
   // المستخدمة في صفحة التقارير (كانا بيختلفوا، وده كان بيدي رقمين مختلفين لنفس الشيء)
   const profitVouchers = (data.cash_vouchers || []).filter((v) => !isReturnRefundVoucher(v));
-  const totalVoucherReceipts = profitVouchers.filter((v) => v.type === "receipt").reduce((s, v) => s + v.amount, 0);
-  const totalVoucherPayments = profitVouchers.filter((v) => v.type === "payment").reduce((s, v) => s + v.amount, 0);
+  const totalVoucherReceipts = profitVouchers
+    .filter((v) => v.type === "receipt")
+    .reduce((s, v) => s + v.amount, 0);
+  const totalVoucherPayments = profitVouchers
+    .filter((v) => v.type === "payment")
+    .reduce((s, v) => s + v.amount, 0);
   const totalSalaryAdvDeductions = sumAdvanceDeductions(data.salary_payments);
   const netProfit =
     totalSales -
@@ -108,7 +162,9 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
 
   const lookupProduct = data.products.find((p) => p.id === lookupId);
   const lookupUnit = lookupProduct ? data.units.find((u) => u.id === lookupProduct.unit_id) : null;
-  const lookupCategory = lookupProduct ? data.categories.find((c) => c.id === lookupProduct.category_id) : null;
+  const lookupCategory = lookupProduct
+    ? data.categories.find((c) => c.id === lookupProduct.category_id)
+    : null;
   const lookupQty = lookupProduct ? getStockQty(lookupProduct.id) : 0;
   const lookupLow = lookupProduct ? lookupQty < lookupProduct.min_stock_level : false;
 
@@ -242,29 +298,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
 
       <div className="stat-grid">
         {stats.map((s, i) => (
-          <div
-            className="stat-card"
-            key={i}
-            style={{
-              borderRightColor: s.border || "var(--accent-brass)",
-              cursor: s.onClick ? "pointer" : "default",
-            }}
-            onClick={s.onClick}
-          >
-            <div
-              className="stat-icon"
-              style={{
-                background: s.bg,
-              }}
-            >
-              {s.icon}
-            </div>
-            <div className="stat-label">{s.label}</div>
-            <div className="stat-value" title={s.value}>
-              {s.value}
-            </div>
-            <div className="stat-sub">{s.sub}</div>
-          </div>
+          <KpiCard key={i} stat={s} lang={lang} />
         ))}
       </div>
 
@@ -288,9 +322,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
           }}
         >
           <div className="card-header">
-            <span className="card-title">
-              🔔 فواتير مستحقة قريبًا (خلال {DUE_SOON_DAYS} أيام) أو متأخرة
-            </span>
+            <span className="card-title">🔔 فواتير مستحقة قريبًا (خلال {DUE_SOON_DAYS} أيام) أو متأخرة</span>
           </div>
           <div className="card-body">
             <div
@@ -529,7 +561,10 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
                   `${lookupQty.toLocaleString()} ${lookupUnit?.abbreviation || ""}${lookupLow ? " ⚠️" : ""}`,
                   lookupLow ? "var(--red)" : "var(--green)",
                 ],
-                ["الحد الأدنى", `${(lookupProduct.min_stock_level || 0).toLocaleString()} ${lookupUnit?.abbreviation || ""}`],
+                [
+                  "الحد الأدنى",
+                  `${(lookupProduct.min_stock_level || 0).toLocaleString()} ${lookupUnit?.abbreviation || ""}`,
+                ],
               ].map(([label, value, color], i) => (
                 <div key={i}>
                   <div
