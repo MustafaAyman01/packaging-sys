@@ -17,6 +17,9 @@
 --   • الصلاحيات: أدوار المستخدمين المسموحة (profiles.role):
 --       owner | admin | accountant | sales | warehouse | staff
 --
+--   • بعد migration 20261214000000: trial_ends_at و feature_flags لا يعدّلهما إلا المشغّل (هنا) أو service_role،
+--     و create_organization_and_owner مسحوبة من المستخدمين — أنشئ المنشآت بـ A1 ثم B2.
+--
 -- الفهرس:
 --   A) المنشآت            : A1 إضافة منشأة + معرّفها | A2 البحث عن معرّف | A3 تعديل بياناتها
 --   B) المستخدمين         : B1 حسابات بدون منشأة | B2 ربط حساب بمنشأة | B3 كود دعوة

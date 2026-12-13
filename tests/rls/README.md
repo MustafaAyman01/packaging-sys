@@ -46,3 +46,15 @@ failure was found — read the `🔴 FAIL` lines above the summary.
 The script never touches pre-existing data. The only rows it ever writes are
 throwaway, clearly-named fixtures (`RLS-TEST-...`) that it creates and
 attempts to clean up itself within the same run.
+
+## Local permission tests (no Supabase project needed)
+
+`tests/rls/local/run.sh` creates a throwaway PostgreSQL database with a minimal
+Supabase stub, applies every migration, re-applies `20261214000000` (idempotency)
+and checks role permissions for orgs, feature flags, invoices, payments and stock.
+
+```bash
+bash tests/rls/local/run.sh
+```
+
+It does not replace a real check on Supabase (PostgREST, Auth, live constraints).
