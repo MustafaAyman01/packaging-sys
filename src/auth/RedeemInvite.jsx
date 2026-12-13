@@ -10,7 +10,7 @@ export function RedeemInvite() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
-  const [session, setSession] = useState(null);
+  const [, setSession] = useState(null);
   const handleAuth = async (isSignUp) => {
     setError("");
     setInfo("");

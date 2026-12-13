@@ -13,7 +13,7 @@ import { t } from "../i18n";
 
 export function Settings({ profile, toast, lang, navItemsAll }) {
   const [tab, setTab] = useState("profile");
-  const [org, setOrg] = useState(null);
+  const [, setOrg] = useState(null);
   const [members, setMembers] = useState([]);
   const [permMember, setPermMember] = useState(null);
   const [permCustom, setPermCustom] = useState(false);

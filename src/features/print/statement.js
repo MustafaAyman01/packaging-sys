@@ -1,4 +1,4 @@
-import { fc, fd, today } from "../../utils/format";
+import { fc, fd, today, round2 } from "../../utils/format";
 import { esc } from "./escape";
 
 // كشف الحساب — لازم الرصيد النهائي فيه يساوي getPartyBalance (utils/balance.js) بالظبط.
@@ -23,7 +23,6 @@ export function buildStatementEntries(party, partyType, data) {
   const unapplied = data.payments.filter(
     (p) => !p.invoice_id && p.party_type === partyType && p.party_id === party.id
   );
-  const round2 = (n) => Math.round(n * 100) / 100;
   const dayOf = (v) => (v ? String(v).slice(0, 10) : "");
   const ORDER = { invoice: 0, return: 1, payment: 2, adjustment: 3 };
   const entries = [];
@@ -101,7 +100,7 @@ export function buildStatementEntries(party, partyType, data) {
     // يعني الاتجاه هنا عكس العميل، فلازم نعكس المعادلة عشان "الرصيد" يفضل معناه
     // ثابت: موجب = مستحق منه/عليه، سالب = هو اللي له رصيد عندنا (دفع بزيادة).
     running += invType === "sale" ? e.debit - e.credit : e.credit - e.debit;
-    e.balance = Math.round(running * 100) / 100;
+    e.balance = round2(running);
   });
   return entries;
 }

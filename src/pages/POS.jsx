@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { sb } from "../services/supabaseClient";
-import { fc, fd, generateId, today } from "../utils/format";
+import { fc, fd, generateId, today, round2 } from "../utils/format";
 import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { searchSaleInvoices } from "../utils/invoiceSearch";
@@ -132,7 +132,6 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   const lineTotal = (l) => l.quantity * l.unit_price * (1 - (l.discount_percent || 0) / 100);
   const cartSubtotal = cart.reduce((s, l) => s + lineTotal(l), 0);
-  const cartTax = 0;
   const cartTotal = cartSubtotal;
 
   const [showPay, setShowPay] = useState(false);
@@ -189,7 +188,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       return;
     const defaultClientId = await ensureDefaultCashClient();
     setClientId(defaultClientId);
-    setPaidAmount(String(Math.round(cartTotal * 100) / 100));
+    setPaidAmount(String(round2(cartTotal)));
     setPayMethod("cash");
     setPendingInvoiceId(generateId());
     setShowPay(true);

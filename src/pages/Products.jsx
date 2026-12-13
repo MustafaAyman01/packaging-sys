@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { generateId, today } from "../utils/format";
-import { fc } from "../utils/format";
+import { generateId, fc, today } from "../utils/format";
 import { CategoryUnitManager } from "../components/CategoryUnitManager";
 import { t } from "../i18n";
 

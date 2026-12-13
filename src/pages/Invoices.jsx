@@ -4,7 +4,7 @@ import { PartyPicker } from "../components/PartyPicker";
 import { StatusBadge } from "../components/StatusBadge";
 import { printInvoiceBySize } from "../features/print/printInvoiceBySize";
 import { PrintSizeModal } from "../components/PrintSizeModal";
-import { generateId, fc, fd, today } from "../utils/format";
+import { generateId, fc, fd, today, round2, nextSequenceNumber } from "../utils/format";
 import { STATUS_LABELS, TYPE_LABELS, PAYMENT_METHODS } from "../constants/labels";
 import { fetchNextInvoiceNumber } from "../services/sync";
 import { sb } from "../services/supabaseClient";
@@ -66,13 +66,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     const prefix = type === "sale" ? "INV" : "PUR";
     const year = new Date().getFullYear();
     const yearPrefix = `${prefix}-${year}-`;
-    const maxNum = data.invoices
-      .filter((i) => i.type === type && i.invoice_number && i.invoice_number.startsWith(yearPrefix))
-      .reduce((max, i) => {
-        const n = parseInt(i.invoice_number.slice(yearPrefix.length), 10);
-        return isNaN(n) ? max : Math.max(max, n);
-      }, 0);
-    return `${yearPrefix}${String(maxNum + 1).padStart(3, "0")}`;
+    return nextSequenceNumber(
+      yearPrefix,
+      data.invoices.filter((i) => i.type === type).map((i) => i.invoice_number)
+    );
   };
   const openNew = (type = "sale") => {
     setForm({
@@ -539,8 +536,8 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
   const submitQuickPay = async (inv) => {
     if (quickPayBusy) return;
     if (!quickPay.amount || +quickPay.amount <= 0) return;
-    const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
-    const amount = Math.round(Math.min(+quickPay.amount, due) * 100) / 100;
+    const due = round2(inv.total_amount - inv.paid_amount);
+    const amount = round2(Math.min(+quickPay.amount, due));
     if (amount <= 0) {
       toast("⚠️ الفاتورة مسددة بالكامل");
       return;

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { printPayrollSheet } from "../features/print/printPayroll";
-import { generateId, fc, fd, today } from "../utils/format";
+import { generateId, fc, fd, today, round2 } from "../utils/format";
 import { ATTENDANCE_LABELS } from "../constants/labels";
 import { t } from "../i18n";
 
@@ -95,9 +95,9 @@ export function HR({ data, update, toast, org, lang }) {
     setSalForm({
       employee_id: emp.id,
       base_salary: emp.salary,
-      deduction_amount: summary ? Math.round(summary.deductionAmount * 100) / 100 : 0,
-      overtime_amount: summary ? Math.round(summary.overtimeAmount * 100) / 100 : 0,
-      penalties_amount: summary ? Math.round(summary.penaltiesAmount * 100) / 100 : 0,
+      deduction_amount: summary ? round2(summary.deductionAmount) : 0,
+      overtime_amount: summary ? round2(summary.overtimeAmount) : 0,
+      penalties_amount: summary ? round2(summary.penaltiesAmount) : 0,
       advance_deduction: "",
       period_month: month,
       payment_date: today(),
@@ -358,15 +358,6 @@ export function HR({ data, update, toast, org, lang }) {
       (p) => p.employee_id === empId && p.penalty_date && p.penalty_date.slice(0, 7) === periodMonth
     );
   };
-  const openNewPenalty = () => {
-    setPenForm({
-      employee_id: "",
-      amount: "",
-      penalty_date: today(),
-      reason: "",
-      notes: "",
-    });
-  };
   const savePenalty = () => {
     if (!penForm.employee_id || !penForm.amount || !penForm.reason) {
       toast("لازم تحدد الموظف والمبلغ وسبب الجزاء");
@@ -403,16 +394,6 @@ export function HR({ data, update, toast, org, lang }) {
       : null;
 
   // Advances (سلف الموظفين)
-  const openNewAdvance = () => {
-    setAdvForm({
-      employee_id: "",
-      amount: "",
-      advance_date: today(),
-      reason: "",
-      notes: "",
-      method: "cash",
-    });
-  };
   const saveAdvance = () => {
     if (!advForm.employee_id || !advForm.amount) return;
     update("advances", [
@@ -656,9 +637,9 @@ export function HR({ data, update, toast, org, lang }) {
                       setSalForm({
                         ...salForm,
                         period_month: newMonth,
-                        deduction_amount: summary ? Math.round(summary.deductionAmount * 100) / 100 : 0,
-                        overtime_amount: summary ? Math.round(summary.overtimeAmount * 100) / 100 : 0,
-                        penalties_amount: summary ? Math.round(summary.penaltiesAmount * 100) / 100 : 0,
+                        deduction_amount: summary ? round2(summary.deductionAmount) : 0,
+                        overtime_amount: summary ? round2(summary.overtimeAmount) : 0,
+                        penalties_amount: summary ? round2(summary.penaltiesAmount) : 0,
                       });
                     }}
                   />

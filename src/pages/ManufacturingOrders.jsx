@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
-import { generateId, fc, fd, today } from "../utils/format";
+import { generateId, fc, fd, today, nextSequenceNumber } from "../utils/format";
 import { t } from "../i18n";
 
 const emptyExpenseRow = () => ({
@@ -35,13 +35,10 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
 
   const newOrderNumber = () => {
     const yearPrefix = `MFG-${new Date().getFullYear()}-`;
-    const maxNum = orders
-      .filter((o) => o.order_number && o.order_number.startsWith(yearPrefix))
-      .reduce((max, o) => {
-        const n = parseInt(o.order_number.slice(yearPrefix.length), 10);
-        return isNaN(n) ? max : Math.max(max, n);
-      }, 0);
-    return `${yearPrefix}${String(maxNum + 1).padStart(3, "0")}`;
+    return nextSequenceNumber(
+      yearPrefix,
+      orders.map((o) => o.order_number)
+    );
   };
 
   const openNew = () => {

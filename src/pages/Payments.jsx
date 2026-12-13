@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { sb } from "../services/supabaseClient";
-import { generateId, fc, fd, today } from "../utils/format";
+import { generateId, fc, fd, today, round2 } from "../utils/format";
 import { PAYMENT_METHODS } from "../constants/labels";
 import { getPartyBalance } from "../utils/balance";
 import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
@@ -67,10 +67,10 @@ export function Payments({ data, update, toast, lang, refreshData }) {
     const allocations = [];
     for (const inv of unpaidForParty(partyType, partyId)) {
       if (remaining <= 0.009) break;
-      const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
+      const due = round2(inv.total_amount - inv.paid_amount);
       const applied = Math.min(due, remaining);
       if (applied <= 0.009) continue;
-      remaining = Math.round((remaining - applied) * 100) / 100;
+      remaining = round2(remaining - applied);
       allocations.push({ id: generateId(), invoice_id: inv.id, amount: applied });
     }
     return { allocations, unappliedAmount: remaining };
@@ -93,7 +93,7 @@ export function Payments({ data, update, toast, lang, refreshData }) {
   };
   const savePayment = async () => {
     if (saving) return;
-    const amount = Math.round(+form.amount * 100) / 100;
+    const amount = round2(+form.amount);
     let partyType = null;
     let partyId = null;
     let allocations = [];
@@ -108,7 +108,7 @@ export function Payments({ data, update, toast, lang, refreshData }) {
         toast("⚠️ الفاتورة غير موجودة");
         return;
       }
-      const due = Math.round((inv.total_amount - inv.paid_amount) * 100) / 100;
+      const due = round2(inv.total_amount - inv.paid_amount);
       if (amount > due + 0.01) {
         toast(`⚠️ المبلغ أكبر من المتبقي على الفاتورة (${fc(due)})`);
         return;
