@@ -1,5 +1,5 @@
 import { SplashScreen } from "../components/SplashScreen";
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { Toast } from "../components/Toast";
 import { Dashboard } from "../pages/Dashboard";
 import { Products } from "../pages/Products";
@@ -595,12 +595,36 @@ export function App({ features, session, profile, trialEndsAt }) {
       setPage(navItems[0].id);
     }
   }, [navItems.map((n) => n.id).join(","), page]);
-  const lowStockCount = data.products.filter(
-    (p) => getStockQty(p.id) < p.min_stock_level && p.is_active
-  ).length;
-  const pendingCount = data.invoices.filter((i) =>
-    ["draft", "confirmed", "partial"].includes(i.status)
-  ).length;
+  // أرقام الشارات في القائمة الجانبية: بتتحسب مرة لما البيانات تتغير بس (مش مع كل رندر)،
+  // وبدل find لكل منتج داخل filter (O(منتجات × أرصدة)) بنبني Map مرة واحدة — نفس النتيجة بالظبط
+  // (أول سجل رصيد للمنتج، وصفر لو مفيش).
+  const lowStockCount = useMemo(() => {
+    const qtyByProduct = new Map();
+    for (const sl of data.stock_levels) {
+      if (!qtyByProduct.has(sl.product_id)) qtyByProduct.set(sl.product_id, sl.quantity);
+    }
+    return data.products.filter((p) => {
+      const qty = qtyByProduct.has(p.id) ? qtyByProduct.get(p.id) : 0;
+      return qty < p.min_stock_level && p.is_active;
+    }).length;
+  }, [data.products, data.stock_levels]);
+  const pendingCount = useMemo(
+    () => data.invoices.filter((i) => ["draft", "confirmed", "partial"].includes(i.status)).length,
+    [data.invoices]
+  );
+  // تاريخ اليوم في الشريط العلوي: تنسيق Intl مكلف نسبياً، فبنحسبه مرة لكل يوم مش مع كل رندر
+  const dayKey = new Date().toDateString();
+  const todayLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString("ar-EG", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        numberingSystem: "latn",
+      }),
+    [dayKey]
+  );
   useEffect(() => {
     if (navItems.length && !navItems.find((n) => n.id === page)) setPage("dashboard");
   }, [features, myRole]);
@@ -1086,13 +1110,7 @@ export function App({ features, session, profile, trialEndsAt }) {
                   color: "var(--text3)",
                 }}
               >
-                {new Date().toLocaleDateString("ar-EG", {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                  numberingSystem: "latn",
-                })}
+                {todayLabel}
               </span>
             </div>
           </div>
