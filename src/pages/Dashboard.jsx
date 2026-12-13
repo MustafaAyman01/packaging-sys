@@ -214,8 +214,9 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
   ];
 
   return (
-    <div>
+    <div className="dash-root">
       <div
+        className="dash-quick"
         style={{
           display: "flex",
           gap: 10,
@@ -269,7 +270,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
 
       {lowStock.length > 0 && (
         <div
-          className="alert alert-warning"
+          className="alert alert-warning dash-alert"
           style={{
             marginBottom: 20,
           }}
@@ -281,7 +282,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
 
       {(dueReceivables.length > 0 || duePayables.length > 0) && (
         <div
-          className="card"
+          className="card dash-due"
           style={{
             marginBottom: 20,
           }}
@@ -477,7 +478,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
       )}
 
       <div
-        className="card"
+        className="card dash-lookup"
         style={{
           marginBottom: 20,
           overflow: "visible",
@@ -565,6 +566,7 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
       </div>
 
       <div
+        className="dash-latest"
         style={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",

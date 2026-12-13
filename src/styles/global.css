@@ -2855,3 +2855,653 @@ tr:hover td {
     display: none !important;
   }
 }
+
+
+/* ════════════════════════════════════════════════════════════════════════════
+   ERP Pro — تخطيط (Layout) إضافي قابل للتبديل من الشريط العلوي (زر "ERP Pro")
+   كل القواعد تحت html[data-layout="erp"] فقط: لما التخطيط مش مفعّل مفيش أي تأثير.
+   بيشتغل فوق الثيمات الحالية (light / dark / pro) ومحفوظ في localStorage بمفتاح "layout".
+   CSS + عناصر عرض بس — بدون أي تغيير في الحسابات أو المزامنة أو feature_flags أو RLS.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1) هوية هادئة: أسطح محايدة + أزرق تنفيذي (في الوضع الغامق بنحافظ على ألوانه) ── */
+html[data-layout="erp"] {
+  --sidebar-w: 232px;
+  --erp-side: #0f172a;
+  --erp-side-text: rgba(226, 232, 240, 0.72);
+  --erp-side-muted: rgba(148, 163, 184, 0.7);
+  --erp-side-active: rgba(255, 255, 255, 0.09);
+  --erp-bar: #3b82f6;
+  --erp-topbar-h: 56px;
+}
+html[data-layout="erp"][data-theme="dark"] {
+  --erp-side: #0a0e16;
+}
+html[data-layout="erp"]:not([data-theme="dark"]) {
+  color-scheme: light;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --surface3: #eef2f7;
+  --surface-hover: #f3f6fb;
+  --border: #e2e8f0;
+  --border2: #cbd5e1;
+  --text: #0f172a;
+  --text2: #475569;
+  --text3: #64748b;
+  --accent: #0f172a;
+  --accent2: #0b1220;
+  --accent-text: #1e3a8a;
+  --accent-brass: #2563eb;
+  --accent-brass2: #1d4ed8;
+  --accent-light: #e8f0fe;
+  --btn-primary: #2563eb;
+  --btn-primary-hover: #1d4ed8;
+  --btn-primary-text: #ffffff;
+  --ring: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  --blue: #2563eb;
+  --blue-bg: #e8f0fe;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.1);
+}
+
+/* أرقام مصطفّة (tabular-nums) في كل مكان فيه مبلغ أو كمية */
+html[data-layout="erp"] td,
+html[data-layout="erp"] th,
+html[data-layout="erp"] .totals-row,
+html[data-layout="erp"] .stat-value,
+html[data-layout="erp"] .stat-sub,
+html[data-layout="erp"] .badge,
+html[data-layout="erp"] .pos-total-amount,
+html[data-layout="erp"] input[type="number"] {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* ── 2) القائمة الجانبية: مسطّحة، مجموعات واضحة، عنصر نشط بشريط جانبي ── */
+html[data-layout="erp"] .sidebar {
+  background: var(--erp-side);
+  box-shadow: none;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.05);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+html[data-layout="erp"] .sidebar-logo {
+  padding: 14px 16px;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+html[data-layout="erp"] .logo-icon {
+  width: 34px;
+  height: 34px;
+  background: var(--accent-brass);
+  box-shadow: none;
+}
+html[data-layout="erp"] .logo-title {
+  font-size: 14px;
+}
+html[data-layout="erp"] .logo-sub {
+  color: var(--erp-side-muted);
+  font-size: 10.5px;
+}
+html[data-layout="erp"] .nav-group {
+  padding: 12px 10px 2px;
+}
+html[data-layout="erp"] .nav-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--erp-side-muted);
+  padding: 0 10px 5px;
+}
+html[data-layout="erp"] .nav-item {
+  padding: 8px 10px;
+  font-size: 13px;
+  border-radius: 6px;
+  margin-bottom: 1px;
+  color: var(--erp-side-text);
+  box-shadow: none;
+}
+html[data-layout="erp"] .nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+html[data-layout="erp"] .nav-item.active {
+  background: var(--erp-side-active);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset -3px 0 0 var(--erp-bar);
+}
+html[data-layout="erp"] .nav-icon {
+  font-size: 14px;
+  opacity: 0.8;
+}
+html[data-layout="erp"] .nav-item:focus-visible,
+html[data-layout="erp"] .erp-quick-btn:focus-visible {
+  outline: 2px solid var(--erp-bar);
+  outline-offset: -2px;
+}
+
+/* إجراءات يومية سريعة أعلى القائمة */
+html[data-layout="erp"] .erp-quick {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 8px;
+  padding: 12px 12px 2px;
+}
+html[data-layout="erp"] .erp-quick-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+html[data-layout="erp"] .erp-quick-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+html[data-layout="erp"] .erp-quick-primary {
+  background: var(--erp-bar);
+  border-color: var(--erp-bar);
+  color: #fff;
+}
+html[data-layout="erp"] .erp-quick-primary:hover {
+  background: #2563eb;
+}
+
+/* ── 3) الشريط العلوي: انتقال سريع + أدوات، بدون زحمة ── */
+html[data-layout="erp"] .topbar {
+  height: var(--erp-topbar-h);
+  padding: 0 24px;
+  box-shadow: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+html[data-layout="erp"] .topbar > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+html[data-layout="erp"] .topbar-actions {
+  gap: 8px;
+  flex-shrink: 0;
+}
+html[data-layout="erp"] .theme-toggle {
+  height: 34px;
+  border-radius: 8px;
+  border-width: 1px;
+}
+html[data-layout="erp"] .erp-toggle {
+  width: auto;
+  padding: 0 10px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+html[data-layout="erp"] .erp-toggle[aria-pressed="true"] {
+  background: var(--accent-brass);
+  border-color: var(--accent-brass);
+  color: #fff;
+}
+html[data-layout="erp"] .erp-toggle[aria-pressed="true"]:hover {
+  background: var(--accent-brass2);
+}
+/* زر ERP Pro متاح دايماً (حتى في التخطيط العادي) عشان التبديل بكليك واحد */
+.erp-toggle {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  width: auto;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.erp-toggle[aria-pressed="true"] {
+  background: var(--accent-brass);
+  border-color: var(--accent-brass);
+  color: #fff;
+}
+
+/* عنوان الشريط العلوي: بيظهر على الموبايل بس (على الديسكتوب العنوان في رأس الصفحة) */
+.erp-topbar-title {
+  display: none;
+}
+
+/* مربع الانتقال السريع */
+.erp-jump {
+  position: relative;
+  width: min(420px, 100%);
+  display: flex;
+  align-items: center;
+}
+.erp-jump-icon {
+  position: absolute;
+  inset-inline-start: 11px;
+  font-size: 13px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+html[data-layout="erp"] .erp-jump-input {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  padding-inline: 34px 74px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  font-size: 13px;
+}
+html[data-layout="erp"] .erp-jump-input:focus {
+  background: var(--surface);
+  border-color: var(--accent-brass);
+  box-shadow: var(--ring);
+  outline: none;
+}
+.erp-jump-kbd {
+  position: absolute;
+  inset-inline-end: 8px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--text3);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  pointer-events: none;
+  direction: ltr;
+}
+.erp-jump-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline: 0;
+  z-index: 200;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  padding: 4px;
+  overflow: hidden;
+}
+.erp-jump-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+.erp-jump-item.active {
+  background: var(--accent-light);
+}
+html[data-theme="dark"] .erp-jump-item.active {
+  background: var(--surface3);
+}
+.erp-jump-item-icon {
+  width: 20px;
+  text-align: center;
+}
+.erp-jump-item-title {
+  flex: 1;
+  font-weight: 600;
+}
+.erp-jump-item-group {
+  font-size: 11.5px;
+  color: var(--text3);
+}
+
+/* ── 4) رأس الصفحة الموحّد + المحتوى ── */
+html[data-layout="erp"] .content {
+  padding: 20px 24px 32px;
+}
+.erp-page-head {
+  margin-bottom: 14px;
+}
+.erp-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text3);
+  margin-bottom: 4px;
+}
+.erp-page-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  line-height: 1.3;
+}
+.erp-page-icon {
+  font-size: 18px;
+}
+
+/* ── 5) صفحات القوائم: شريط أدوات مدمج (بحث + فلاتر + إجراء رئيسي) وجدول مريح ── */
+html[data-layout="erp"] .content > div > .filter-row:first-child,
+html[data-layout="erp"] .content > div > div:not(.card):not(.alert) > .filter-row:first-child {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+html[data-layout="erp"] .filter-row .btn-primary {
+  font-weight: 700;
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+html[data-layout="erp"] .card {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+html[data-layout="erp"] .card-header {
+  padding: 12px 16px;
+  background: var(--surface);
+}
+html[data-layout="erp"] .card-title {
+  font-size: 14px;
+}
+html[data-layout="erp"] .card-body {
+  padding: 16px;
+}
+html[data-layout="erp"] th {
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text2);
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border2);
+}
+html[data-layout="erp"] td {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+html[data-layout="erp"] tbody tr:hover td {
+  background: var(--accent-light);
+}
+html[data-theme="dark"][data-layout="erp"] tbody tr:hover td {
+  background: var(--surface-hover);
+}
+/* حالات واضحة: نقطة لونية قبل نص الحالة */
+html[data-layout="erp"] .badge {
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  gap: 6px;
+}
+html[data-layout="erp"] .badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+html[data-layout="erp"] .tag {
+  border-radius: 6px;
+}
+/* أزرار الصف: هادية لحد ما المستخدم يحتاجها (الحذف بيفضل واضح) */
+html[data-layout="erp"] td .table-actions .btn-secondary {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-brass);
+  font-weight: 600;
+}
+html[data-layout="erp"] td .table-actions .btn-secondary:hover {
+  background: var(--accent-light);
+}
+html[data-theme="dark"][data-layout="erp"] td .table-actions .btn-secondary:hover {
+  background: var(--surface3);
+}
+html[data-layout="erp"] .btn-primary {
+  background: var(--btn-primary, var(--accent-brass));
+  color: var(--btn-primary-text, #fff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+  transform: none;
+}
+html[data-layout="erp"] .btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-hover, var(--accent-brass2));
+  transform: none;
+}
+html[data-layout="erp"] .btn {
+  border-radius: 7px;
+}
+html[data-layout="erp"] .btn:focus-visible {
+  box-shadow: var(--ring);
+  outline: none;
+}
+html[data-layout="erp"] .tabs {
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── 6) لوحة التحكم: مؤشرات الأداء أولاً → تنبيهات → أحدث العمليات → أدوات ثانوية ── */
+html[data-layout="erp"] .dash-root {
+  display: flex;
+  flex-direction: column;
+}
+html[data-layout="erp"] .dash-root > .stat-grid {
+  order: 1;
+}
+html[data-layout="erp"] .dash-root > .dash-alert {
+  order: 2;
+}
+html[data-layout="erp"] .dash-root > .dash-due {
+  order: 3;
+}
+html[data-layout="erp"] .dash-root > .dash-latest {
+  order: 4;
+}
+html[data-layout="erp"] .dash-root > .dash-lookup {
+  order: 5;
+}
+html[data-layout="erp"] .dash-root > .dash-quick {
+  order: 6;
+  margin-bottom: 0 !important;
+}
+html[data-layout="erp"] .stat-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+html[data-layout="erp"] .stat-card {
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+}
+html[data-layout="erp"] .stat-card:hover {
+  transform: none;
+  box-shadow: var(--shadow-md);
+}
+html[data-layout="erp"] .stat-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+html[data-layout="erp"] .stat-value {
+  font-size: 22px;
+  font-weight: 700;
+}
+html[data-layout="erp"] .stat-icon {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+html[data-layout="erp"] .dash-root > .dash-alert,
+html[data-layout="erp"] .dash-root > .dash-due,
+html[data-layout="erp"] .dash-root > .dash-latest,
+html[data-layout="erp"] .dash-root > .dash-lookup {
+  margin-bottom: 16px !important;
+}
+@media (max-width: 1100px) {
+  html[data-layout="erp"] .dash-root > .dash-latest {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ── 7) الكاشير: بحث/أصناف ↔ سلة/دفع، والإجمالي وزر الإتمام هما الأبرز ── */
+html[data-layout="erp"] .pos-layout {
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+}
+html[data-layout="erp"] .pos-header-card {
+  box-shadow: var(--shadow);
+}
+html[data-layout="erp"] .pos-search-panel {
+  background: var(--surface2);
+  border-radius: var(--radius);
+}
+html[data-layout="erp"] .pos-barcode-input {
+  border-color: var(--accent-brass);
+  background: var(--surface);
+}
+html[data-layout="erp"] .pos-barcode-input:focus {
+  box-shadow: var(--ring);
+}
+html[data-layout="erp"] .pos-layout .card:last-child {
+  top: calc(var(--erp-topbar-h) + 16px);
+}
+html[data-layout="erp"] .pos-summary-card {
+  border-top: 3px solid var(--accent-brass);
+}
+html[data-layout="erp"] .pos-total-box {
+  background: var(--accent-light);
+  border: 1px solid var(--border);
+}
+html[data-theme="dark"][data-layout="erp"] .pos-total-box {
+  background: var(--surface3);
+}
+html[data-layout="erp"] .pos-total-amount {
+  font-size: 32px;
+  color: var(--accent-text, var(--text));
+}
+html[data-theme="dark"][data-layout="erp"] .pos-total-amount {
+  color: var(--text);
+}
+html[data-layout="erp"] .pos-pay-btn {
+  min-height: 58px;
+  font-size: 17px;
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(23, 138, 79, 0.28);
+}
+html[data-layout="erp"] .pos-pay-btn:hover:not(:disabled) {
+  background: var(--green-text, var(--green));
+}
+html[data-layout="erp"] .pos-pay-btn:disabled {
+  background: var(--surface3);
+  color: var(--text3);
+  box-shadow: none;
+}
+/* نافذة الدفع: الإجمالي / الباقي / المتبقي بحجم مقروء من بعيد + إتمام البيع بارز */
+html[data-layout="erp"] .pos-pay-total .pos-total-amount {
+  font-size: 28px;
+}
+html[data-layout="erp"] .pos-change-line {
+  font-size: 18px;
+  text-align: center;
+  padding: 12px 14px;
+}
+html[data-layout="erp"] .pos-remaining-line {
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  padding: 12px 14px;
+}
+html[data-layout="erp"] .pos-modal .modal-footer .btn-primary {
+  min-height: 50px;
+  font-size: 15px;
+  flex: 1 1 55%;
+  background: var(--green);
+  color: #fff;
+}
+@media (max-width: 1024px) {
+  html[data-layout="erp"] .pos-layout {
+    grid-template-columns: 1fr;
+  }
+  html[data-layout="erp"] .pos-layout .pos-summary-card {
+    border-radius: 14px 14px 0 0;
+    border-top-width: 3px;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  html[data-layout="erp"] .pos-total-amount {
+    font-size: 26px;
+  }
+  html[data-layout="erp"] .pos-pay-btn {
+    min-height: 54px;
+  }
+}
+
+/* ── 8) تجاوب: تابلت وموبايل ── */
+@media (max-width: 1180px) and (min-width: 881px) {
+  html[data-layout="erp"] {
+    --sidebar-w: 216px;
+  }
+  html[data-layout="erp"] .content {
+    padding: 16px 18px 28px;
+  }
+  html[data-layout="erp"] .erp-jump {
+    width: min(320px, 100%);
+  }
+}
+@media (max-width: 880px) {
+  html[data-layout="erp"] .sidebar {
+    background: var(--erp-side);
+  }
+  html[data-layout="erp"] .topbar {
+    padding: 0 14px;
+  }
+  /* الموبايل: عنوان الصفحة في الشريط العلوي زي الأصلي، والتنقل من القائمة الجانبية */
+  html[data-layout="erp"] .erp-topbar-title {
+    display: block;
+  }
+  html[data-layout="erp"] .erp-jump,
+  html[data-layout="erp"] .erp-page-head {
+    display: none;
+  }
+  html[data-layout="erp"] .content {
+    padding: 14px 12px 24px;
+  }
+  html[data-layout="erp"] .nav-item {
+    padding: 11px 10px;
+    font-size: 14px;
+  }
+  html[data-layout="erp"] .erp-quick-btn {
+    min-height: 44px;
+  }
+  html[data-layout="erp"] .stat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ── 9) الطباعة: عناصر ERP مش بتظهر في الورق ── */
+@media print {
+  .erp-page-head,
+  .erp-quick,
+  .erp-jump {
+    display: none !important;
+  }
+}

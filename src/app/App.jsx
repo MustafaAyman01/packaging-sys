@@ -33,6 +33,7 @@ import {
   SYNC_TABLES,
 } from "../services/sync";
 import { generateId, today } from "../utils/format";
+import { ErpQuickJump } from "../components/ErpQuickJump";
 import { ReadOnlyGuard } from "../components/ReadOnlyGuard";
 import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES } from "../utils/permissions";
 import { applyStockDeltaLocal } from "../utils/stock";
@@ -65,6 +66,23 @@ export function App({ features, session, profile, trialEndsAt }) {
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
   // ثيم Pro خيار إضافي: الضغطة الأولى بتفعّله، والتانية بترجّع للفاتح (نفس آلية الحفظ في localStorage)
   const toggleProTheme = () => setTheme((t) => (t === "pro" ? "light" : "pro"));
+  // ERP Pro: تخطيط (Layout) مستقل عن الثيم اللوني — بيشتغل فوق light/dark/pro ومحفوظ بمفتاح منفصل،
+  // وإيقافه بيرجّع التخطيط الأصلي بالكامل بضغطة واحدة (CSS + عناصر عرض بس، بدون أي تأثير على البيانات).
+  const [layout, setLayout] = useState(() => {
+    try {
+      return localStorage.getItem("layout") === "erp" ? "erp" : "default";
+    } catch {
+      return "default";
+    }
+  });
+  useEffect(() => {
+    document.documentElement.setAttribute("data-layout", layout);
+    try {
+      localStorage.setItem("layout", layout);
+    } catch {}
+  }, [layout]);
+  const toggleLayout = () => setLayout((l) => (l === "erp" ? "default" : "erp"));
+  const isErp = layout === "erp";
   const [org, setOrg] = useState(null);
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_STORAGE_KEY) || "ar");
   const toggleLang = () => {
@@ -746,6 +764,32 @@ export function App({ features, session, profile, trialEndsAt }) {
               ✕
             </button>
           </div>
+          {isErp && navItems.some((n) => n.id === "pos" || n.id === "invoices") && (
+            <div className="erp-quick">
+              {navItems.some((n) => n.id === "pos") && (
+                <button
+                  className="erp-quick-btn erp-quick-primary"
+                  onClick={() => {
+                    setPage("pos");
+                    setSidebarOpen(false);
+                  }}
+                >
+                  🛒 بيع سريع
+                </button>
+              )}
+              {navItems.some((n) => n.id === "invoices") && (
+                <button
+                  className="erp-quick-btn"
+                  onClick={() => {
+                    setPage("invoices");
+                    setSidebarOpen(false);
+                  }}
+                >
+                  📄 الفواتير
+                </button>
+              )}
+            </div>
+          )}
           {groups.map((g) => (
             <div className="nav-group" key={g}>
               <div className="nav-group-label">{t("group", g, lang)}</div>
@@ -931,7 +975,14 @@ export function App({ features, session, profile, trialEndsAt }) {
               <button className="menu-toggle" onClick={() => setSidebarOpen(true)}>
                 ☰
               </button>
-              <div className="topbar-title">{pageTitles[page] || page}</div>
+              {isErp ? (
+                <>
+                  <div className="topbar-title erp-topbar-title">{pageTitles[page] || page}</div>
+                  <ErpQuickJump navItems={navItems} lang={lang} onGo={setPage} />
+                </>
+              ) : (
+                <div className="topbar-title">{pageTitles[page] || page}</div>
+              )}
             </div>
             <div className="topbar-actions">
               <button
@@ -963,6 +1014,15 @@ export function App({ features, session, profile, trialEndsAt }) {
                 aria-pressed={theme === "pro"}
               >
                 Pro
+              </button>
+              <button
+                className={`theme-toggle erp-toggle${isErp ? " active" : ""}`}
+                onClick={toggleLayout}
+                title={isErp ? "الرجوع للتخطيط الأصلي" : "تفعيل تخطيط ERP Pro"}
+                aria-label="تخطيط ERP Pro"
+                aria-pressed={isErp}
+              >
+                ERP Pro
               </button>
               {profile && (
                 <span
@@ -1037,6 +1097,21 @@ export function App({ features, session, profile, trialEndsAt }) {
             </div>
           </div>
           <div className="content">
+            {isErp && currentNav && (
+              <div className="erp-page-head">
+                <div className="erp-crumbs">
+                  <span>{t("group", currentNav.group, lang)}</span>
+                  <span aria-hidden="true">›</span>
+                  <span>{pageTitles[page]}</span>
+                </div>
+                <h1 className="erp-page-title">
+                  <span className="erp-page-icon" aria-hidden="true">
+                    {currentNav.icon}
+                  </span>
+                  {pageTitles[page]}
+                </h1>
+              </div>
+            )}
             {navItems.some((n) => n.id === page) ? (
               <ReadOnlyGuard active={readOnly}>{pages[page]}</ReadOnlyGuard>
             ) : null}
