@@ -167,7 +167,7 @@ export const STRINGS = {
     manufacturing_costs: { ar: "تكلفة عمليات التصنيع", en: "Manufacturing Processing Costs" },
     net_profit_total: { ar: "صافي الربح الكلي", en: "Total Net Profit" },
     payables_alltime: { ar: "مستحقات الموردين (إجمالي كلي)", en: "Supplier Payables (All Time)" },
-    kpi_flip_hint: { ar: "اضغط لعرض التفاصيل", en: "Tap for details" },
+    kpi_flip_hint: { ar: "اضغط لإظهار الرقم", en: "Tap to reveal" },
     kpi_open_page: { ar: "فتح الصفحة", en: "Open page" },
   },
 };

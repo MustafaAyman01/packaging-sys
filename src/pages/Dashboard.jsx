@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import { ProductPicker } from "../components/ProductPicker";
 import { fc, fd, today } from "../utils/format";
@@ -7,48 +7,65 @@ import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
 import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
-// كارت مؤشر أداء بوجهين: الأمامي (الرقم) والخلفي (التفاصيل + فتح الصفحة).
-// الضغط أو Enter/Space يقلب الكارت، وتنسيقه في global.css تحت .kpi-card. عرض فقط بدون أي منطق بيانات.
+// كارت مؤشر أداء بوجهين: الافتراضي مقلوب (عنوان + "اضغط لإظهار الرقم")،
+// بالضغط (أو Enter/Space) يقلب ويظهر الرقم والتفاصيل ثواني ثم يرجع لوحده.
+// تنسيقه في global.css تحت .kpi-card. عرض فقط بدون أي منطق بيانات.
+const KPI_REVEAL_MS = 5000;
+
 function KpiCard({ stat: s, lang }) {
-  const [flipped, setFlipped] = useState(false);
-  const toggle = () => setFlipped((f) => !f);
+  const [revealed, setRevealed] = useState(false);
+  const [paused, setPaused] = useState(false);
+
+  // رجوع تلقائي بعد ثواني؛ بيتوقف لو المستخدم واقف بالماوس/الفوكس على الكارت
+  useEffect(() => {
+    if (!revealed || paused) return undefined;
+    const id = setTimeout(() => setRevealed(false), KPI_REVEAL_MS);
+    return () => clearTimeout(id);
+  }, [revealed, paused]);
+
+  const toggle = () => setRevealed((r) => !r);
   return (
     <div
-      className={"stat-card kpi-card" + (flipped ? " is-flipped" : "")}
+      className={"stat-card kpi-card" + (revealed ? " is-flipped" : "")}
       style={{ borderRightColor: s.border || "var(--accent-brass)" }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       <button
         type="button"
         className="kpi-face kpi-front"
         onClick={toggle}
-        aria-pressed={flipped}
-        aria-label={`${s.label}: ${s.value}. ${t("cards", "kpi_flip_hint", lang)}`}
-        tabIndex={flipped ? -1 : 0}
+        aria-expanded={revealed}
+        aria-label={`${s.label}. ${t("cards", "kpi_flip_hint", lang)}`}
+        tabIndex={revealed ? -1 : 0}
       >
         <span className="stat-icon" style={{ background: s.bg }} aria-hidden="true">
           {s.icon}
         </span>
         <span className="stat-label">{s.label}</span>
-        <span className="stat-value" title={s.value}>
-          {s.value}
-        </span>
+        <span className="kpi-hint">{t("cards", "kpi_flip_hint", lang)}</span>
         <span className="kpi-flip-mark" aria-hidden="true">
           ↻
         </span>
       </button>
-      <div className="kpi-face kpi-back">
+      <div className="kpi-face kpi-back" aria-live="polite">
         <button
           type="button"
           className="kpi-back-main"
           onClick={toggle}
-          aria-pressed={flipped}
-          tabIndex={flipped ? 0 : -1}
+          aria-expanded={revealed}
+          tabIndex={revealed ? 0 : -1}
         >
           <span className="stat-label">{s.label}</span>
+          <span className="stat-value" title={s.value}>
+            {s.value}
+          </span>
           <span className="kpi-back-sub">{s.sub}</span>
         </button>
         {s.onClick && (
-          <button type="button" className="kpi-open" onClick={s.onClick} tabIndex={flipped ? 0 : -1}>
+          <button type="button" className="kpi-open" onClick={s.onClick} tabIndex={revealed ? 0 : -1}>
             {t("cards", "kpi_open_page", lang)}
           </button>
         )}

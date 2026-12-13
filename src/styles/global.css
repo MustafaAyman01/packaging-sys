@@ -3576,11 +3576,15 @@ html .stat-card.kpi-card {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.kpi-back-sub {
-  font-size: 13px;
+.kpi-hint {
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1.45;
-  color: var(--text);
+  color: var(--text3);
+}
+.kpi-back-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text3);
   overflow-wrap: anywhere;
 }
 .kpi-open {
