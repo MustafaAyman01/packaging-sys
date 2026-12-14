@@ -9,7 +9,7 @@ import { WALK_IN_CLIENT_NAME, isWalkInClient } from "../utils/walkIn";
 import { isWalkInCreditSale } from "../utils/invoiceFlows";
 import { printReceipt } from "../features/print/printReceipt";
 import { addCartLine, withLineIds, quantitiesByProduct, countProducts } from "../utils/cart";
-import { playScanSound, readMuted, saveMuted } from "../utils/scanSound";
+import { playScanSound, unlockScanSound, readMuted, saveMuted } from "../utils/scanSound";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
 
@@ -95,6 +95,12 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     const t = setTimeout(() => setAddNotice(null), 1400);
     return () => clearTimeout(t);
   }, [addNotice]);
+
+  useEffect(() => {
+    const events = ["pointerdown", "keydown", "touchend"];
+    events.forEach((e) => window.addEventListener(e, unlockScanSound));
+    return () => events.forEach((e) => window.removeEventListener(e, unlockScanSound));
+  }, []);
 
   const toggleSound = () => {
     const next = !soundMuted;
