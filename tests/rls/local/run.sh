@@ -15,5 +15,7 @@ for f in ../../../supabase/migrations/*.sql; do
   q -f "$f" >/dev/null
 done
 q -f ../../../supabase/migrations/20261214000000_schema_drift_and_rls_tightening.sql  # إعادة التشغيل
+q -f ../../../supabase/migrations/20261215000000_returns_and_manufacturing.sql
 q -f permissions_test.sql >/dev/null
+q -f returns_mfg_test.sql >/dev/null
 echo "ALL PASSED"

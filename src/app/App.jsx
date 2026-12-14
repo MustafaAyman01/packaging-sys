@@ -654,6 +654,7 @@ export function App({ features, session, profile, trialEndsAt }) {
         toast={toast}
         lang={lang}
         setPage={setPage}
+        refreshData={refreshCloudDataSilently}
       />
     ),
     invoices: (

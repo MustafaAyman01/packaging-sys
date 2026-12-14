@@ -10,6 +10,8 @@ import { fetchNextInvoiceNumber } from "../services/sync";
 import { sb } from "../services/supabaseClient";
 import { t } from "../i18n";
 import { getPartyBalance } from "../utils/balance";
+import { remainingQtys, hasReturns, computeReturn } from "../utils/returns";
+import { isHardenedBackend } from "../services/backend";
 
 export function Invoices({ data, update, updateStock, toast, org, lang, refreshData }) {
   const [quickPayBusy, setQuickPayBusy] = useState(false);
@@ -24,6 +26,8 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
   const [printTarget, setPrintTarget] = useState(null); // الفاتورة المعروض لها اختيار مقاس الطباعة (UI فقط)
   const [returnInv, setReturnInv] = useState(null);
   const [returnQtys, setReturnQtys] = useState({});
+  const [returnBusy, setReturnBusy] = useState(false);
+  const [returnId, setReturnId] = useState(null); // idempotency
   const [form, setForm] = useState({});
   const [items, setItems] = useState([]);
   const [originalItems, setOriginalItems] = useState([]);
@@ -109,6 +113,11 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       toast("⚠️ لا يمكن تعديل فاتورة ملغاة");
       return;
     }
+    // التعديل يعيد حساب الإجمالي من الكميات الأصلية فيلغي أثر المرتجع
+    if (hasReturns(inv, data.stock_movements)) {
+      toast("⚠️ لا يمكن تعديل فاتورة عليها مرتجع");
+      return;
+    }
     setForm({
       id: inv.id,
       type: inv.type,
@@ -165,9 +174,15 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       return;
     }
     setReturnQtys({});
+    setReturnId(generateId());
     setReturnInv(inv);
   };
-  const saveReturn = () => {
+  const closeReturn = () => {
+    setReturnInv(null);
+    setReturnQtys({});
+  };
+  const saveReturn = async () => {
+    if (returnBusy) return;
     const inv = returnInv;
     const linesToReturn = (inv.items || [])
       .map((item) => ({
@@ -179,20 +194,55 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       toast("⚠️ ادخل كمية مرتجعة لبند واحد على الأقل");
       return;
     }
-    const overLimit = linesToReturn.find((l) => l.qty > l.item.quantity);
+    const left = remainingQtys(inv, data.stock_movements);
+    const overLimit = linesToReturn.find((l) => l.qty > left[l.item.id]);
     if (overLimit) {
-      toast(`⚠️ الكمية المرتجعة من "${overLimit.item.product_name}" أكبر من الكمية الأصلية بالفاتورة`);
+      toast(`⚠️ الكمية المرتجعة من "${overLimit.item.product_name}" أكبر من المتبقي القابل للإرجاع`);
       return;
     }
+    setReturnBusy(true);
+    try {
+      if (await isHardenedBackend()) {
+        const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+        const { data: result, error } = await sb.rpc("record_invoice_return", {
+          p_return_id: returnId,
+          p_invoice_id: inv.id,
+          p_lines: linesToReturn.map((l) => ({ invoice_item_id: l.item.id, quantity: l.qty })),
+          p_reason: null,
+          p_refund_method: "credit",
+        });
+        if (error) throw error;
+        toast(
+          result.status === "already_applied"
+            ? "تم رصد هذا المرتجع مسبقًا ✓"
+            : `تم تسجيل المرتجع بقيمة ${fc(result.return_value)} وتحديث الفاتورة ✓`
+        );
+        closeReturn();
+        setViewInv(null);
+        refreshData &&
+          (await refreshData({
+            invoiceIds: [inv.id],
+            stockProductIds: linesToReturn.map((l) => l.item.product_id),
+            since,
+            sinceTables: ["stock_movements", "payments", "cash_vouchers", "invoice_returns"],
+          }));
+      } else {
+        saveReturnLocal(inv, linesToReturn);
+      }
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+    } finally {
+      setReturnBusy(false);
+    }
+  };
+  // وضع بدون Supabase، أو قبل تطبيق الـ migration
+  const saveReturnLocal = (inv, linesToReturn) => {
     const sessionNote = `مرتجع فاتورة ${inv.invoice_number} — ${fd(today())}`;
-    let totalReturnedValue = 0;
     const newMovements = linesToReturn.map(({ item, qty }) => {
       // بنستخدم متوسط سعر الوحدة الفعلي بعد الخصم (total_price / quantity) عشان
       // قيمة المرتجع تتحسب صح حتى لو كان على البند خصم وقت البيع/الشراء
       const effectiveUnitPrice = item.quantity > 0 ? item.total_price / item.quantity : 0;
-      const lineValue = effectiveUnitPrice * qty;
-      totalReturnedValue += lineValue;
-      updateStock(item.product_id, inv.type === "sale" ? qty : -qty);
+      if (item.product_id) updateStock(item.product_id, inv.type === "sale" ? qty : -qty);
       return {
         id: generateId(),
         product_id: item.product_id,
@@ -206,21 +256,22 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     });
     update("stock_movements", [...data.stock_movements, ...newMovements]);
 
-    const newTotal = Math.max(0, inv.total_amount - totalReturnedValue);
+    const { value, ...totals } = computeReturn(
+      inv,
+      Object.fromEntries(linesToReturn.map((l) => [l.item.id, l.qty]))
+    );
     const updatedInvoice = {
       ...inv,
-      total_amount: newTotal,
-      subtotal: Math.max(0, (inv.subtotal || inv.total_amount) - totalReturnedValue),
-      status: inv.paid_amount >= newTotal && newTotal > 0 ? "paid" : inv.status,
-      notes: `${inv.notes ? inv.notes + "\n" : ""}${sessionNote}: ${fc(totalReturnedValue)}`,
+      ...totals,
+      status: inv.paid_amount >= totals.total_amount ? "paid" : inv.status,
+      notes: `${inv.notes ? inv.notes + "\n" : ""}${sessionNote}: ${fc(value)}`,
     };
     update(
       "invoices",
       data.invoices.map((i) => (i.id === inv.id ? updatedInvoice : i))
     );
-    toast(`تم تسجيل المرتجع بقيمة ${fc(totalReturnedValue)} وتحديث الفاتورة ✓`);
-    setReturnInv(null);
-    setReturnQtys({});
+    toast(`تم تسجيل المرتجع بقيمة ${fc(value)} وتحديث الفاتورة ✓`);
+    closeReturn();
     if (viewInv?.id === inv.id) setViewInv(updatedInvoice);
   };
   // تحديث سعر التكلفة (cost_price) في المنتجات بآخر سعر شراء وارد في فاتورة مشتريات.
@@ -517,8 +568,11 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       return;
     }
     if (newStatus === "cancelled") {
+      // نعكس المتبقي فقط: ما تم إرجاعه رجع للمخزون بالفعل
+      const left = remainingQtys(inv, data.stock_movements);
       (inv.items || []).forEach((item) => {
-        updateStock(item.product_id, inv.type === "sale" ? item.quantity : -item.quantity);
+        if (item.product_id && left[item.id] > 0)
+          updateStock(item.product_id, inv.type === "sale" ? left[item.id] : -left[item.id]);
       });
     }
     setViewInv((v) =>
@@ -1556,6 +1610,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   <tr>
                     <th>{t("common", "product", lang)}</th>
                     <th>الكمية الأصلية</th>
+                    <th>المتبقي</th>
                     <th>سعر الوحدة الفعلي</th>
                     <th>الكمية المرتجعة</th>
                   </tr>
@@ -1573,12 +1628,13 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                           {item.product_name}
                         </td>
                         <td>{item.quantity}</td>
+                        <td>{remainingQtys(returnInv, data.stock_movements)[item.id]}</td>
                         <td>{fc(effectiveUnitPrice)}</td>
                         <td>
                           <input
                             type="number"
                             min="0"
-                            max={item.quantity}
+                            max={remainingQtys(returnInv, data.stock_movements)[item.id]}
                             value={returnQtys[item.id] ?? ""}
                             onChange={(e) =>
                               setReturnQtys({
@@ -1597,11 +1653,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                 </tbody>
               </table>
               {(() => {
-                const totalReturn = (returnInv.items || []).reduce((s, item) => {
-                  const qty = +returnQtys[item.id] || 0;
-                  const effectiveUnitPrice = item.quantity > 0 ? item.total_price / item.quantity : 0;
-                  return s + qty * effectiveUnitPrice;
-                }, 0);
+                const totalReturn = computeReturn(returnInv, returnQtys).value;
                 return totalReturn > 0 ? (
                   <div
                     className="totals-row total"
@@ -1609,7 +1661,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                       marginTop: 14,
                     }}
                   >
-                    <span>قيمة المرتجع</span>
+                    <span>قيمة المرتجع (بعد الخصم والضريبة)</span>
                     <span>{fc(totalReturn)}</span>
                   </div>
                 ) : null;
@@ -1619,7 +1671,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
               <button className="btn btn-secondary" onClick={() => setReturnInv(null)}>
                 {t("actions", "cancel", lang)}
               </button>
-              <button className="btn btn-primary" onClick={saveReturn}>
+              <button className="btn btn-primary" onClick={saveReturn} disabled={returnBusy}>
                 تأكيد المرتجع
               </button>
             </div>

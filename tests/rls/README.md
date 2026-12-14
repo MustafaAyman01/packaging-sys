@@ -58,3 +58,5 @@ bash tests/rls/local/run.sh
 ```
 
 It does not replace a real check on Supabase (PostgREST, Auth, live constraints).
+
+`run.sh` also runs `returns_mfg_test.sql` (returns and manufacturing orders). UI math tests: `npm test`.

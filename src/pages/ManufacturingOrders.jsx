@@ -3,6 +3,9 @@ import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { generateId, fc, fd, today, nextSequenceNumber } from "../utils/format";
 import { t } from "../i18n";
+import { sb } from "../services/supabaseClient";
+import { isHardenedBackend } from "../services/backend";
+import { findOrderExpenses } from "../utils/manufacturing";
 
 const emptyExpenseRow = () => ({
   id: generateId(),
@@ -22,7 +25,10 @@ const blankForm = () => ({
   notes: "",
 });
 
-export function ManufacturingOrders({ data, update, updateStock, toast, lang, setPage }) {
+export function ManufacturingOrders({ data, update, updateStock, toast, lang, setPage, refreshData }) {
+  const [busy, setBusy] = useState(false);
+  const [orderId, setOrderId] = useState(generateId); // idempotency
+  const [itemId, setItemId] = useState(generateId);
   const orders = data.manufacturing_orders || [];
   const [showModal, setShowModal] = useState(false);
   const [viewOrder, setViewOrder] = useState(null);
@@ -32,6 +38,31 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
   const [newExpenseToContractor, setNewExpenseToContractor] = useState(true);
   const [form, setForm] = useState(blankForm());
   const [expenseItems, setExpenseItems] = useState([emptyExpenseRow()]);
+
+  // ينفّذ العملية كـ transaction واحدة على السيرفر. يرجّع false لو لازم نكمل بالمسار المحلي.
+  const runOnServer = async (fn, args, onSuccess) => {
+    setBusy(true);
+    try {
+      if (!(await isHardenedBackend())) return false;
+      const { data: result, error } = await sb.rpc(fn, args);
+      if (error) throw error;
+      onSuccess(result);
+      refreshData && (await refreshData());
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+    return true;
+  };
+
+  const resetExpenseForm = () => {
+    setNewExpenseTitle("");
+    setNewExpenseAmount("");
+    setNewExpenseToContractor(true);
+    setAddingExpense(false);
+    setItemId(generateId());
+  };
 
   const newOrderNumber = () => {
     const yearPrefix = `MFG-${new Date().getFullYear()}-`;
@@ -47,6 +78,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       order_number: newOrderNumber(),
     });
     setExpenseItems([emptyExpenseRow()]);
+    setOrderId(generateId());
     setShowModal(true);
   };
 
@@ -73,7 +105,8 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
   const updateExpenseRow = (id, field, val) =>
     setExpenseItems((prev) => prev.map((e) => (e.id === id ? { ...e, [field]: val } : e)));
 
-  const saveOrder = () => {
+  const saveOrder = async () => {
+    if (busy) return;
     if (!form.material_product_id) return toast("⚠️ اختر الخامة المستخدمة");
     if (!materialQtyUsed || materialQtyUsed <= 0) return toast("⚠️ أدخل كمية الخامة المستخدمة");
     if (!form.output_product_id) return toast("⚠️ اختر المنتج النهائي");
@@ -82,6 +115,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       return toast("⚠️ لا يمكن أن تكون الخامة ونفس المنتج النهائي");
 
     const currentMaterialQty = getStockQtyLocal(form.material_product_id);
+    const shortage = currentMaterialQty < materialQtyUsed;
     if (currentMaterialQty < materialQtyUsed) {
       if (
         !confirm(
@@ -104,8 +138,21 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
     const contractorExpenses = validExpenses.filter((e) => e.toContractor);
     const generalExpenses = validExpenses.filter((e) => !e.toContractor);
 
+    const done = await runOnServer(
+      "create_manufacturing_order",
+      {
+        p_order: { ...form, id: orderId, expense_items: validExpenses },
+        p_allow_shortage: shortage,
+      },
+      () => {
+        setShowModal(false);
+        toast("تم حفظ أمر التصنيع، وتحديث المخزون وسعر تكلفة المنتج ✓");
+      }
+    );
+    if (done) return;
+
     const newOrder = {
-      id: generateId(),
+      id: orderId,
       order_number: form.order_number || newOrderNumber(),
       order_date: form.order_date || today(),
       material_product_id: form.material_product_id,
@@ -194,7 +241,8 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
   // بيضيف بند مصروف لأمر تصنيع محفوظ بالفعل، من غير ما يلمس المخزون خالص —
   // بيحدّث بس إجمالي التكلفة وسعر تكلفة الوحدة، وبيوجّه البند لفاتورة المورد
   // أو لمصروف عام حسب اختيارك
-  const addExpenseToOrder = (order) => {
+  const addExpenseToOrder = async (order) => {
+    if (busy) return;
     const amount = +newExpenseAmount;
     if (!newExpenseTitle.trim() || !amount || amount <= 0) {
       toast("⚠️ ادخل اسم ومبلغ البند");
@@ -202,11 +250,22 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
     }
     const toContractor = order.contractor_supplier_id ? newExpenseToContractor : false;
     const newItem = {
-      id: generateId(),
+      id: itemId,
       title: newExpenseTitle.trim(),
       amount,
       toContractor,
     };
+    const done = await runOnServer(
+      "add_manufacturing_expense",
+      { p_order_id: order.id, p_item: newItem },
+      (result) => {
+        resetExpenseForm();
+        setViewOrder(result.order);
+        toast("تم إضافة بند المصروف وتحديث التكلفة ✓");
+      }
+    );
+    if (done) return;
+
     const updatedItems = [...(order.expense_items || []), newItem];
     const newExpensesTotal = (order.expenses_total || 0) + amount;
     const newTotalCost = (order.material_cost_total || 0) + newExpensesTotal;
@@ -303,14 +362,12 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       data.products.map((p) => (p.id === order.output_product_id ? { ...p, cost_price: newCostPerUnit } : p))
     );
 
-    setNewExpenseTitle("");
-    setNewExpenseAmount("");
-    setNewExpenseToContractor(true);
-    setAddingExpense(false);
+    resetExpenseForm();
     setViewOrder(updatedOrder);
     toast("تم إضافة بند المصروف وتحديث التكلفة ✓");
   };
-  const deleteOrder = (order) => {
+  const deleteOrder = async (order) => {
+    if (busy) return;
     const linkedInvoice = order.contractor_invoice_id
       ? data.invoices.find((i) => i.id === order.contractor_invoice_id)
       : null;
@@ -322,10 +379,34 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       !confirm(
         `هل تريد حذف أمر التصنيع "${order.order_number}"؟\nسيتم عكس أثره على المخزون (إعادة الخامة المستخدمة وخصم الكمية المنتجة)${
           linkedInvoice ? "، وحذف فاتورة مصاريف التصنيع المرتبطة به" : ""
-        }، لكن سعر تكلفة المنتج لن يرجع تلقائيًا لقيمته السابقة قبل هذا الأمر.`
+        }، وحذف مصروفاته العامة (أو عكسها بقيد سالب لو داخل خزنة مقفولة)، لكن سعر تكلفة المنتج لن يرجع تلقائيًا لقيمته السابقة قبل هذا الأمر.`
       )
     )
       return;
+    const outputShort = getStockQtyLocal(order.output_product_id) < order.output_quantity;
+    if (outputShort && !confirm("⚠️ رصيد المنتج النهائي أقل من كمية الأمر (اتباع منه جزء). الرصيد هيبقى صفر. تكمل؟"))
+      return;
+    const done = await runOnServer(
+      "delete_manufacturing_order",
+      { p_order_id: order.id, p_allow_shortage: outputShort },
+      (result) => {
+        setViewOrder(null);
+        toast(
+          result.expenses_unmatched > 0
+            ? `تم حذف الأمر — ⚠️ ${result.expenses_unmatched} بند مصروف قديم لم نتمكن من تحديده، راجع صفحة المصروفات`
+            : "تم حذف أمر التصنيع ✓"
+        );
+      }
+    );
+    if (done) return;
+    const expenseIds = findOrderExpenses(order, data.expenses, orders);
+    if (expenseIds.size) {
+      const errors = await update(
+        "expenses",
+        data.expenses.filter((e) => !expenseIds.has(e.id))
+      );
+      if (errors && errors.length) return;
+    }
     update(
       "manufacturing_orders",
       orders.filter((o) => o.id !== order.id)
@@ -739,7 +820,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
               <button className="btn btn-secondary" onClick={() => setShowModal(false)}>
                 {t("actions", "cancel", lang)}
               </button>
-              <button className="btn btn-primary" onClick={saveOrder}>
+              <button className="btn btn-primary" onClick={saveOrder} disabled={busy}>
                 حفظ أمر التصنيع
               </button>
             </div>
@@ -870,7 +951,7 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
                       marginTop: 8,
                     }}
                   >
-                    <button className="btn btn-primary btn-sm" onClick={() => addExpenseToOrder(viewOrder)}>
+                    <button className="btn btn-primary btn-sm" onClick={() => addExpenseToOrder(viewOrder)} disabled={busy}>
                       {t("actions", "confirm", lang)}
                     </button>
                     <button
