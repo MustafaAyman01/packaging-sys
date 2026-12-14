@@ -8,6 +8,14 @@ import { PAYMENT_METHODS } from "../constants/labels";
 import { WALK_IN_CLIENT_NAME, isWalkInClient } from "../utils/walkIn";
 import { isWalkInCreditSale } from "../utils/invoiceFlows";
 import { printReceipt } from "../features/print/printReceipt";
+import {
+  addScannedLine,
+  addManualLine,
+  withLineIds,
+  quantitiesByProduct,
+  countProducts,
+} from "../utils/cart";
+import { playScanSound, readMuted, saveMuted } from "../utils/scanSound";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
 
@@ -36,7 +44,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const draftRef = useRef(undefined);
   if (draftRef.current === undefined) draftRef.current = readDraft(draftKey) || null;
   const draft = draftRef.current;
-  const [cart, setCart] = useState(() => (Array.isArray(draft?.cart) ? draft.cart : []));
+  const [cart, setCart] = useState(() => withLineIds(draft?.cart));
+  const [soundMuted, setSoundMuted] = useState(readMuted);
+  const [addNotice, setAddNotice] = useState(null); // { key, name, lineId? }
   const [barcodeValue, setBarcodeValue] = useState("");
   const barcodeRef = useRef(null);
 
@@ -74,29 +84,30 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     loadState();
   }, []);
 
-  const addProductToCart = (product, initialQty = 0) => {
+  const noticeSeq = useRef(0);
+  const addProductToCart = (product, { scanned = false } = {}) => {
     if (!product || !product.is_active) return;
-    setCart((prev) => {
-      const existing = prev.find((l) => l.product_id === product.id);
-      if (existing) {
-        return prev.map((l) =>
-          l.product_id === product.id
-            ? { ...l, quantity: Math.round((l.quantity + 1) * 1000) / 1000, qtyText: undefined }
-            : l
-        );
-      }
-      return [
-        ...prev,
-        {
-          product_id: product.id,
-          sku: product.sku,
-          name: product.name,
-          quantity: initialQty,
-          unit_price: product.sale_price || 0,
-          discount_percent: 0,
-        },
-      ];
-    });
+    const lineId = generateId();
+    const makeId = () => lineId;
+    setCart((prev) => (scanned ? addScannedLine : addManualLine)(prev, product, makeId));
+    noticeSeq.current += 1;
+    setAddNotice({ key: noticeSeq.current, name: product.name, lineId });
+    if (!soundMuted) playScanSound();
+  };
+
+  // الإشعار بيتجدد مع كل إضافة وبيختفي لوحده
+  useEffect(() => {
+    if (!addNotice) return;
+    const t = setTimeout(() => setAddNotice(null), 1400);
+    return () => clearTimeout(t);
+  }, [addNotice]);
+
+  const toggleSound = () => {
+    const next = !soundMuted;
+    setSoundMuted(next);
+    saveMuted(next);
+    if (!next) playScanSound();
+    barcodeRef.current?.focus();
   };
 
   const handleBarcodeSubmit = (e) => {
@@ -105,7 +116,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     if (!code) return;
     const product = data.products.find((p) => p.is_active && p.sku?.toLowerCase() === code.toLowerCase());
     if (product) {
-      addProductToCart(product, 1);
+      addProductToCart(product, { scanned: true });
       setBarcodeValue("");
     } else {
       toast(`⚠️ مفيش منتج بالكود "${code}"`);
@@ -113,12 +124,12 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     }
   };
 
-  const updateCartLine = (productId, patch) => {
-    setCart((prev) => prev.map((l) => (l.product_id === productId ? { ...l, ...patch } : l)));
+  const updateCartLine = (lineId, patch) => {
+    setCart((prev) => prev.map((l) => (l.line_id === lineId ? { ...l, ...patch } : l)));
   };
 
-  const removeCartLine = (productId) => {
-    setCart((prev) => prev.filter((l) => l.product_id !== productId));
+  const removeCartLine = (lineId) => {
+    setCart((prev) => prev.filter((l) => l.line_id !== lineId));
   };
 
   const clearCart = () => {
@@ -172,11 +183,8 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       toast("⚠️ الكمية لازم تكون أكبر من صفر");
       return;
     }
-    const shortages = cart
-      .map((l) => {
-        const sl = data.stock_levels.find((x) => x.product_id === l.product_id);
-        return { name: l.name, have: sl ? sl.quantity : 0, need: l.quantity };
-      })
+    const shortages = quantitiesByProduct(cart)
+      .map((x) => ({ ...x, have: availableQty(x.product_id) }))
       .filter((x) => x.need > x.have);
     if (
       shortages.length > 0 &&
@@ -313,7 +321,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     try {
       const { error } = await sb.from("held_sales").delete().eq("id", held.id);
       if (error) throw error;
-      setCart(held.cart || []);
+      setCart(withLineIds(held.cart));
       setShowHeld(false);
       toast("تم استرجاع البيعة المعلّقة ✓");
       await loadHeldSales();
@@ -494,9 +502,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       if (anyModal) return;
       const last = s.cart[s.cart.length - 1];
       if (e.key === "F2") focusEl(document.querySelector("#pos-search input"));
-      if (e.key === "F4" && last) focusEl(document.querySelector(`[data-pos-qty="${last.product_id}"]`));
+      if (e.key === "F4" && last) focusEl(document.querySelector(`[data-pos-qty="${last.line_id}"]`));
       if (e.key === "F6" && last && s.canEditPrice)
-        focusEl(document.querySelector(`[data-pos-disc="${last.product_id}"]`));
+        focusEl(document.querySelector(`[data-pos-disc="${last.line_id}"]`));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -570,6 +578,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
   return (
     <div>
+      {addNotice && (
+        <div key={addNotice.key} className="pos-add-notice" role="status">
+          ✓ اتضاف: {addNotice.name}
+        </div>
+      )}
       <div className="card pos-header-card" style={{ marginBottom: 16 }}>
         <div className="pos-header">
           <div className="pos-header-info">
@@ -579,6 +592,14 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <span className="pos-meta pos-meta-sm">جلسة #{session.id.slice(0, 8)}</span>
           </div>
           <div className="pos-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-pressed={!soundMuted}
+              onClick={toggleSound}
+            >
+              {soundMuted ? "🔇 الصوت مكتوم" : "🔊 الصوت شغال"}
+            </button>
             <button className="btn btn-secondary btn-sm" disabled={cart.length === 0} onClick={holdSale}>
               ⏸️ تعليق البيع
             </button>
@@ -641,7 +662,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
 
             <div className="pos-cart-title">
               <span>سلة البيع</span>
-              <span className="pos-cart-count">{cart.length} صنف</span>
+              <span className="pos-cart-count">{countProducts(cart)} صنف</span>
             </div>
             <table
               className="pos-cart-table"
@@ -665,7 +686,10 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               </thead>
               <tbody>
                 {cart.map((l) => (
-                  <tr key={l.product_id} className="pos-cart-row">
+                  <tr
+                    key={l.line_id}
+                    className={`pos-cart-row${addNotice?.lineId === l.line_id ? " pos-row-new" : ""}`}
+                  >
                     <td className="pos-cell-name" style={{ fontWeight: 500 }}>
                       {l.name}
                     </td>
@@ -674,7 +698,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                     </td>
                     <td data-label="الكمية" style={{ width: 110 }}>
                       <input
-                        data-pos-qty={l.product_id}
+                        data-pos-qty={l.line_id}
                         type="number"
                         inputMode="decimal"
                         min="0"
@@ -686,13 +710,13 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         onChange={(e) => {
                           const raw = e.target.value;
                           const n = parseFloat(raw);
-                          updateCartLine(l.product_id, { qtyText: raw, quantity: n > 0 ? n : 0 });
+                          updateCartLine(l.line_id, { qtyText: raw, quantity: n > 0 ? n : 0 });
                         }}
                         onBlur={() => {
                           // الخانة الفاضية تفضل فاضية (والـ placeholder يعرض المتاح)، والقيمة العشرية تتحفظ زي ما هي
                           setCart((prev) =>
                             prev.map((x) => {
-                              if (x.product_id !== l.product_id) return x;
+                              if (x.line_id !== l.line_id) return x;
                               const { qtyText, ...rest } = x;
                               return rest;
                             })
@@ -706,19 +730,19 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                         min="0"
                         disabled={!canEditPrice}
                         value={l.unit_price}
-                        onChange={(e) => updateCartLine(l.product_id, { unit_price: +e.target.value || 0 })}
+                        onChange={(e) => updateCartLine(l.line_id, { unit_price: +e.target.value || 0 })}
                       />
                     </td>
                     <td data-label="خصم %" style={{ width: 100 }}>
                       <input
-                        data-pos-disc={l.product_id}
+                        data-pos-disc={l.line_id}
                         type="number"
                         min="0"
                         max="100"
                         disabled={!canEditPrice}
                         value={l.discount_percent}
                         onChange={(e) =>
-                          updateCartLine(l.product_id, { discount_percent: +e.target.value || 0 })
+                          updateCartLine(l.line_id, { discount_percent: +e.target.value || 0 })
                         }
                       />
                     </td>
@@ -726,7 +750,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                       {fc(lineTotal(l))}
                     </td>
                     <td className="pos-cell-remove">
-                      <button className="btn btn-danger btn-sm" onClick={() => removeCartLine(l.product_id)}>
+                      <button className="btn btn-danger btn-sm" onClick={() => removeCartLine(l.line_id)}>
                         ✕
                       </button>
                     </td>
@@ -756,7 +780,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
             <div className="pos-total-box">
               <div className="totals-row pos-items-row">
                 <span>عدد الأصناف</span>
-                <span className="num">{cart.length}</span>
+                <span className="num">{countProducts(cart)}</span>
               </div>
               <div className="totals-row total">
                 <span>الإجمالي</span>
@@ -920,7 +944,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                   >
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>
-                        {(h.cart || []).length} صنف — {fc(total)}
+                        {countProducts(h.cart)} صنف — {fc(total)}
                       </div>
                       <div style={{ fontSize: 11, color: "var(--text3)" }}>{fd(h.created_at)}</div>
                     </div>
