@@ -5,9 +5,18 @@ import { PAYMENT_METHODS } from "../constants/labels";
 import { getPartyBalance } from "../utils/balance";
 import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
 import { t } from "../i18n";
+import { isInvoiceFlowsReady } from "../services/backend";
 
-export function Payments({ data, update, toast, lang, refreshData }) {
+export function Payments({ data, update, toast, lang, refreshData, myRole }) {
   const [saving, setSaving] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [flowsReady, setFlowsReady] = useState(false); // migration 20261216000000 متطبق؟
+  useEffect(() => {
+    isInvoiceFlowsReady()
+      .then(setFlowsReady)
+      .catch(() => setFlowsReady(false));
+  }, []);
+  const canDeletePayment = flowsReady && (myRole === "owner" || myRole === "admin");
   const [idemKey, setIdemKey] = useState(() => generateId()); // مفتاح idempotency لكل محاولة تسجيل — إعادة الضغط/إعادة الإرسال لا تكرر القيد
   const [showModal, setShowModal] = useState(false);
   const [mode, setMode] = useState("invoice"); // "invoice" | "account"
@@ -184,7 +193,10 @@ export function Payments({ data, update, toast, lang, refreshData }) {
       notes: p.notes || "",
     });
   };
-  const saveEditPayment = () => {
+  const refreshPayments = (invoiceId) =>
+    refreshData && refreshData({ invoiceIds: invoiceId ? [invoiceId] : [], replaceTables: ["payments"] });
+  const saveEditPayment = async () => {
+    if (editBusy) return;
     const newAmount = +editForm.amount;
     if (!newAmount || newAmount <= 0) {
       toast("لازم تدخل مبلغ صحيح");
@@ -198,45 +210,113 @@ export function Payments({ data, update, toast, lang, refreshData }) {
         return;
       }
     }
-    const updatedPayment = {
-      ...p,
-      amount: newAmount,
-      payment_date: editForm.payment_date,
-      method: editForm.method,
-      reference_number: editForm.reference_number,
-      notes: editForm.notes,
-    };
-    update(
-      "payments",
-      data.payments.map((pp) => (pp.id === p.id ? updatedPayment : pp))
-    );
-    // لو الدفعة مربوطة بفاتورة معينة، نعدّل المبلغ المدفوع للفاتورة بالفرق فقط
-    if (p.invoice_id) {
-      const delta = newAmount - p.amount;
-      if (delta !== 0) {
-        update(
-          "invoices",
-          data.invoices.map((inv) => {
-            if (inv.id !== p.invoice_id) return inv;
-            const newPaid = Math.max(0, inv.paid_amount + delta);
-            return {
-              ...inv,
-              paid_amount: newPaid,
-              status:
-                newPaid >= inv.total_amount
-                  ? "paid"
-                  : newPaid > 0.009
-                  ? "partial"
-                  : inv.status === "cancelled"
-                  ? "cancelled"
-                  : "confirmed",
-            };
-          })
-        );
+    let ready = flowsReady;
+    if (!ready) {
+      try {
+        ready = await isInvoiceFlowsReady();
+      } catch (e) {
+        toast(`⚠️ تعذر الاتصال بالسيرفر، حاول مرة أخرى: ${e.message}`);
+        return;
       }
     }
-    setEditingPayment(null);
-    toast("تم تعديل الدفعة ✓");
+    setEditBusy(true);
+    try {
+      if (ready) {
+        // ذرّي على السيرفر: الدفعة + paid_amount + حالة الفاتورة في معاملة واحدة، ويحترم الجلسات المقفولة
+        const { error } = await sb.rpc("update_payment_with_effects", {
+          p_payment_id: p.id,
+          p_amount: newAmount,
+          p_payment_date: editForm.payment_date || null,
+          p_method: editForm.method || "cash",
+          p_reference_number: editForm.reference_number ?? "",
+          p_notes: editForm.notes ?? "",
+        });
+        if (error) throw error;
+        await refreshPayments(p.invoice_id);
+        setEditingPayment(null);
+        toast("تم تعديل الدفعة ✓");
+        return;
+      }
+      // قبل تطبيق الـ migration: نفس المسار القديم لكن لا نلمس الفاتورة لو فشل تعديل الدفعة
+      const updatedPayment = {
+        ...p,
+        amount: newAmount,
+        payment_date: editForm.payment_date,
+        method: editForm.method,
+        reference_number: editForm.reference_number,
+        notes: editForm.notes,
+      };
+      const previousPayments = data.payments;
+      const payErrors = await update(
+        "payments",
+        previousPayments.map((pp) => (pp.id === p.id ? updatedPayment : pp))
+      );
+      if (payErrors && payErrors.length) {
+        await update("payments", previousPayments);
+        toast(`⚠️ فشل تعديل الدفعة ولم تتغير الفاتورة: ${payErrors[0].message}`);
+        return;
+      }
+      // لو الدفعة مربوطة بفاتورة معينة، نعدّل المبلغ المدفوع للفاتورة بالفرق فقط
+      if (p.invoice_id) {
+        const delta = newAmount - p.amount;
+        if (delta !== 0) {
+          const previousInvoices = data.invoices;
+          const invErrors = await update(
+            "invoices",
+            previousInvoices.map((inv) => {
+              if (inv.id !== p.invoice_id) return inv;
+              const newPaid = Math.max(0, inv.paid_amount + delta);
+              return {
+                ...inv,
+                paid_amount: newPaid,
+                status:
+                  newPaid >= inv.total_amount
+                    ? "paid"
+                    : newPaid > 0.009
+                      ? "partial"
+                      : inv.status === "cancelled"
+                        ? "cancelled"
+                        : "confirmed",
+              };
+            })
+          );
+          if (invErrors && invErrors.length) {
+            // نرجّع الدفعة كما كانت حتى لا يحدث عدم تطابق
+            await update("payments", previousPayments);
+            toast(`⚠️ فشل تحديث الفاتورة فتم التراجع عن تعديل الدفعة: ${invErrors[0].message}`);
+            return;
+          }
+        }
+      }
+      setEditingPayment(null);
+      toast("تم تعديل الدفعة ✓");
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+    } finally {
+      setEditBusy(false);
+    }
+  };
+  const deletePayment = async (p) => {
+    if (editBusy) return;
+    if (
+      !confirm(
+        `هتحذف دفعة بمبلغ ${fc(p.amount)}؟ ${
+          p.invoice_id ? "هيتخصم المبلغ من المدفوع على الفاتورة وتتحدث حالتها." : ""
+        }\nلو الدفعة نقدية وتابعة لجلسة خزنة مقفولة مش هيتم الحذف.`
+      )
+    )
+      return;
+    setEditBusy(true);
+    try {
+      const { error } = await sb.rpc("delete_payment_with_effects", { p_payment_id: p.id });
+      if (error) throw error;
+      await refreshPayments(p.invoice_id);
+      toast("تم حذف الدفعة ✓");
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+    } finally {
+      setEditBusy(false);
+    }
   };
   // دفعات فواتير العميل السريع النقدي = مبيعات نقدية مباشرة للخزنة، مش سندات قبض تحصيل
   const walkInIds = getWalkInClientIds(data);
@@ -370,6 +450,16 @@ export function Payments({ data, update, toast, lang, refreshData }) {
                       <button className="btn btn-secondary btn-sm" onClick={() => openEditPayment(p)}>
                         ✏️ تعديل
                       </button>
+                      {canDeletePayment && (
+                        <button
+                          className="btn btn-danger btn-sm"
+                          style={{ marginInlineStart: 6 }}
+                          disabled={editBusy}
+                          onClick={() => deletePayment(p)}
+                        >
+                          🗑️ حذف
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -819,7 +909,7 @@ export function Payments({ data, update, toast, lang, refreshData }) {
               <button className="btn btn-secondary" onClick={() => setEditingPayment(null)}>
                 {t("actions", "cancel", lang)}
               </button>
-              <button className="btn btn-primary" onClick={saveEditPayment}>
+              <button className="btn btn-primary" onClick={saveEditPayment} disabled={editBusy}>
                 حفظ التعديل
               </button>
             </div>

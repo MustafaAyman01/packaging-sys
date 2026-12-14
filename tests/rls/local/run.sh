@@ -16,6 +16,8 @@ for f in ../../../supabase/migrations/*.sql; do
 done
 q -f ../../../supabase/migrations/20261214000000_schema_drift_and_rls_tightening.sql  # إعادة التشغيل
 q -f ../../../supabase/migrations/20261215000000_returns_and_manufacturing.sql
+q -f ../../../supabase/migrations/20261216000000_atomic_invoice_payment_flows.sql  # إعادة التشغيل
 q -f permissions_test.sql >/dev/null
 q -f returns_mfg_test.sql >/dev/null
+q -f invoice_payment_flows_test.sql 2>&1 | grep -c PASS | sed "s/^/invoice_payment_flows PASS count: /"
 echo "ALL PASSED"

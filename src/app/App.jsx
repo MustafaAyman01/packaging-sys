@@ -671,7 +671,14 @@ export function App({ features, session, profile, trialEndsAt }) {
     clients: <Clients data={data} update={update} toast={toast} org={org} lang={lang} />,
     suppliers: <Suppliers data={data} update={update} toast={toast} org={org} lang={lang} />,
     payments: (
-      <Payments data={data} update={update} toast={toast} lang={lang} refreshData={refreshCloudDataSilently} />
+      <Payments
+        data={data}
+        update={update}
+        toast={toast}
+        lang={lang}
+        refreshData={refreshCloudDataSilently}
+        myRole={myRole}
+      />
     ),
     cash_vouchers: <CashVouchers data={data} update={update} toast={toast} lang={lang} />,
     cash_register: <CashRegister toast={toast} viewOnly={readOnly} />,

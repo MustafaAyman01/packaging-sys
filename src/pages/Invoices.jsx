@@ -11,7 +11,13 @@ import { sb } from "../services/supabaseClient";
 import { t } from "../i18n";
 import { getPartyBalance } from "../utils/balance";
 import { remainingQtys, hasReturns, computeReturn } from "../utils/returns";
-import { isHardenedBackend } from "../services/backend";
+import { isHardenedBackend, isInvoiceFlowsReady } from "../services/backend";
+import {
+  resolveInitialPayment,
+  toRpcItems,
+  isWalkInCreditSale,
+  walkInOutstanding,
+} from "../utils/invoiceFlows";
 
 export function Invoices({ data, update, updateStock, toast, org, lang, refreshData }) {
   const [quickPayBusy, setQuickPayBusy] = useState(false);
@@ -28,6 +34,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
   const [returnQtys, setReturnQtys] = useState({});
   const [returnBusy, setReturnBusy] = useState(false);
   const [returnId, setReturnId] = useState(null); // idempotency
+  const [newInvoiceId, setNewInvoiceId] = useState(null); // idempotency لإنشاء فاتورة جديدة (يتغير مع كل فتح للفورم)
   const [form, setForm] = useState({});
   const [items, setItems] = useState([]);
   const [originalItems, setOriginalItems] = useState([]);
@@ -86,8 +93,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       discount_amount: 0,
       tax_rate: 14,
       status: "confirmed",
+      payment_method: "cash",
       notes: "",
     });
+    setNewInvoiceId(generateId());
     setItems([
       {
         id: generateId(),
@@ -303,14 +312,101 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     if (changed) await update("products", nextProducts);
   };
 
+  // المسار الذرّي: الفاتورة وبنودها والمخزون وحركاته والدفعة الأولية في معاملة واحدة على السيرفر.
+  // تعديل فاتورة موجودة لا يغيّر المدفوع ولا يولّد دفعات — المدفوع يُدار من جدول الدفعات فقط.
+  const saveInvoiceAtomic = async (totals, isEdit) => {
+    const isSale = form.type === "sale";
+    if (!(isSale ? form.client_id : form.supplier_id)) {
+      toast(isSale ? "⚠️ اختر العميل" : "⚠️ اختر المورد");
+      return;
+    }
+    if (isEdit && originalItems.some((i) => !i.product_id)) {
+      toast("⚠️ فواتير المقاول (بنود بدون منتج) تُعدَّل من شاشة أوامر التصنيع");
+      return;
+    }
+    const rpcItems = toRpcItems(items);
+    const pricedItems = items.filter((i) => i.product_id);
+    const since = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const productIds = [
+      ...new Set(
+        [...rpcItems.map((i) => i.product_id), ...originalItems.map((i) => i.product_id)].filter(Boolean)
+      ),
+    ];
+    const common = {
+      p_client_id: isSale ? form.client_id : null,
+      p_supplier_id: isSale ? null : form.supplier_id,
+      p_invoice_date: form.invoice_date || today(),
+      p_due_date: form.due_date || null,
+      p_discount_amount: +form.discount_amount || 0,
+      p_tax_rate: +form.tax_rate || 0,
+      p_notes: form.notes || "",
+      p_items: rpcItems,
+    };
+    let invoiceId = form.id;
+    try {
+      if (isEdit) {
+        const current = data.invoices.find((i) => i.id === form.id);
+        const { error } = await sb.rpc("update_invoice_with_effects", {
+          p_invoice_id: form.id,
+          ...common,
+          p_expected_updated_at: current?.updated_at || null,
+        });
+        if (error) throw error;
+      } else {
+        const paid = resolveInitialPayment(form, totals.total_amount);
+        const client = data.clients.find((c) => c.id === form.client_id);
+        if (isWalkInCreditSale({ type: form.type, client, total: totals.total_amount, paid })) {
+          toast("⚠️ البيع على «عميل نقدي» لازم يتسدد بالكامل — اختر عميلًا مسجّلًا للبيع الآجل أو الجزئي");
+          return;
+        }
+        invoiceId = newInvoiceId || generateId();
+        const { data: result, error } = await sb.rpc("create_invoice_with_effects", {
+          p_invoice_id: invoiceId,
+          p_type: form.type,
+          ...common,
+          p_payment: paid > 0.009 ? { amount: paid, method: form.payment_method || "cash" } : null,
+          p_initial_status: form.status === "confirmed" ? "confirmed" : null,
+        });
+        if (error) throw error;
+        if (result?.status === "already_applied") toast("تم حفظ هذه الفاتورة مسبقًا ✓");
+      }
+      if (form.type === "purchase") await syncCostPrices(pricedItems, invoiceId, form.invoice_date);
+      setShowModal(false);
+      toast(isEdit ? "تم تحديث الفاتورة ✓" : "تم حفظ الفاتورة ✓");
+      refreshData &&
+        (await refreshData({
+          invoiceIds: [invoiceId],
+          stockProductIds: productIds,
+          since,
+          sinceTables: ["stock_movements", "payments"],
+        }));
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+      // تعارض إصدار: نحدّث الفاتورة المحلية ليعيد المستخدم المحاولة على أحدث نسخة
+      if (e.code === "40001" && form.id) refreshData && refreshData({ invoiceIds: [form.id] });
+    }
+  };
+
   const saveInvoice = async () => {
     if (saving) return; // منع الضغط المتكرر على "حفظ" أثناء تنفيذ عملية سابقة
     if (!items.some((i) => i.product_id)) return;
     const isEdit = !!form.id;
+    // المسار الذرّي (RPC) متاح بعد تطبيق migration 20261216000000؛ قبلها نكمل على المسار القديم
+    let flowsReady;
+    try {
+      flowsReady = await isInvoiceFlowsReady();
+    } catch (e) {
+      // خطأ اتصال مؤقت: مش هنرجع للمسار القديم بدون ما نتأكد — نوقف الحفظ ونطلب إعادة المحاولة
+      toast(`⚠️ تعذر الاتصال بالسيرفر، حاول مرة أخرى: ${e.message}`);
+      return;
+    }
     // Guard against duplicate invoice numbers (unique per type per org in the DB)
-    const dupNumber = data.invoices.some(
-      (i) => i.invoice_number === form.invoice_number && i.type === form.type && i.id !== form.id
-    );
+    // (في المسار الذرّي الرقم بيتولّد على السيرفر فمفيش داعي للفحص)
+    const dupNumber =
+      !flowsReady &&
+      data.invoices.some(
+        (i) => i.invoice_number === form.invoice_number && i.type === form.type && i.id !== form.id
+      );
     if (dupNumber) {
       toast("⚠️ رقم الفاتورة ده مستخدم قبل كده، تم توليد رقم جديد");
       if (!isEdit) {
@@ -415,6 +511,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           }
         }
       }
+      if (flowsReady) {
+        await saveInvoiceAtomic(totals, isEdit);
+        return;
+      }
       const invoiceItems = items
         .filter((i) => i.product_id)
         .map((i) => {
@@ -427,21 +527,49 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
         });
       // تحديد المبلغ المدفوع حسب حالة الفاتورة: مدفوعة بالكامل = إجمالي الفاتورة،
       // جزئي = المبلغ اللي المستخدم دخّله (بحد أقصى إجمالي الفاتورة)، غير كده = صفر
-      const resolvedPaidAmount =
-        form.status === "paid"
-          ? totals.total_amount
-          : form.status === "partial"
-          ? Math.min(Math.max(+form.paid_amount || 0, 0), totals.total_amount)
-          : 0;
+      // (تعديل فاتورة موجودة لا يغيّر المدفوع أبدًا — المدفوع يُدار من جدول الدفعات فقط)
+      const previousPaidForEdit = isEdit ? data.invoices.find((i) => i.id === form.id)?.paid_amount || 0 : 0;
+      if (isEdit && previousPaidForEdit > totals.total_amount + 0.01) {
+        toast(
+          `⚠️ الإجمالي الجديد (${fc(totals.total_amount)}) أقل من المدفوع (${fc(
+            previousPaidForEdit
+          )}) — عدّل أو احذف الدفعات من شاشة المدفوعات أولًا`
+        );
+        return;
+      }
+      const resolvedPaidAmount = isEdit
+        ? Math.min(previousPaidForEdit, totals.total_amount)
+        : resolveInitialPayment(form, totals.total_amount);
+      if (
+        isWalkInCreditSale({
+          type: form.type,
+          client: data.clients.find((c) => c.id === form.client_id),
+          total: totals.total_amount,
+          paid: resolvedPaidAmount,
+        }) &&
+        (!isEdit ||
+          totals.total_amount > (data.invoices.find((i) => i.id === form.id)?.total_amount || 0) + 0.01)
+      ) {
+        toast("⚠️ البيع على «عميل نقدي» لازم يتسدد بالكامل — اختر عميلًا مسجّلًا للبيع الآجل أو الجزئي");
+        return;
+      }
+      const resolvedStatus = isEdit
+        ? resolvedPaidAmount >= totals.total_amount - 0.01
+          ? "paid"
+          : resolvedPaidAmount > 0
+            ? "partial"
+            : form.status === "paid" || form.status === "partial"
+              ? "draft"
+              : form.status
+        : form.status;
 
       if (isEdit) {
         const previousInvoices = data.invoices;
-        const previousInvoice = previousInvoices.find((i) => i.id === form.id);
-        const previousPaidAmount = previousInvoice?.paid_amount || 0;
         const inv = {
           ...form,
           ...totals,
           paid_amount: resolvedPaidAmount,
+          status: resolvedStatus,
           items: invoiceItems,
           updated_at: new Date().toISOString(),
         };
@@ -450,21 +578,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           previousInvoices.map((i) => (i.id === form.id ? inv : i))
         );
         if (!errors || !errors.length) {
-          // لو زاد المبلغ المدفوع عن تعديل الفاتورة، نسجّل الفرق كدفعة فعلية في كشف
-          // الحساب/شاشة المدفوعات — مش بس رقم داخل الفاتورة نفسها
-          const paidDelta = resolvedPaidAmount - previousPaidAmount;
-          if (paidDelta > 0.009) {
-            const payment = {
-              id: generateId(),
-              invoice_id: inv.id,
-              amount: paidDelta,
-              payment_date: today(),
-              method: "cash",
-              reference_number: "",
-              notes: "",
-            };
-            await update("payments", [...data.payments, payment]);
-          }
           // تعديل المخزون بالفرق فقط بين الكميات القديمة والجديدة لكل منتج
           const newQtyMap = {};
           invoiceItems.forEach((i) => {
@@ -520,7 +633,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
               invoice_id: inv.id,
               amount: resolvedPaidAmount,
               payment_date: inv.invoice_date || today(),
-              method: "cash",
+              method: form.payment_method || "cash",
               reference_number: "",
               notes: "",
             };
@@ -586,6 +699,68 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     toast("تم تغيير الحالة ✓");
   };
 
+  // «تحديد كمدفوعة بالكامل»: يسجّل دفعة رسمية بالمتبقي (تظهر في الدفعات وكشف الحساب والخزنة)
+  const markFullyPaid = async (inv) => {
+    if (quickPayBusy) return;
+    const due = round2(inv.total_amount - inv.paid_amount);
+    if (due <= 0.009) {
+      // المبلغ مسدد فعلًا لكن الحالة قديمة — نصحّح الحالة فقط
+      await update(
+        "invoices",
+        data.invoices.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i))
+      );
+      setViewInv((v) => (v ? { ...v, status: "paid" } : null));
+      toast("تم تحديث الحالة ✓");
+      return;
+    }
+    if (!sb) {
+      // وضع بدون Supabase: دفعة محلية + تحديث الفاتورة
+      await update("payments", [
+        ...data.payments,
+        {
+          id: generateId(),
+          invoice_id: inv.id,
+          amount: due,
+          payment_date: today(),
+          method: quickPay.method || "cash",
+          reference_number: "",
+          notes: "",
+        },
+      ]);
+      await update(
+        "invoices",
+        data.invoices.map((i) =>
+          i.id === inv.id ? { ...i, paid_amount: inv.total_amount, status: "paid" } : i
+        )
+      );
+      setViewInv((v) => (v ? { ...v, paid_amount: inv.total_amount, status: "paid" } : null));
+      toast("تم تسجيل الدفعة ✓");
+      return;
+    }
+    setQuickPayBusy(true);
+    try {
+      const { error } = await sb.rpc("record_payment", {
+        p_idempotency_key: generateId(),
+        p_party_type: null,
+        p_party_id: null,
+        p_amount: due,
+        p_payment_date: today(),
+        p_method: quickPay.method || "cash",
+        p_reference_number: "",
+        p_notes: "سداد المتبقي بالكامل",
+        p_allocations: [{ id: generateId(), invoice_id: inv.id, amount: due }],
+      });
+      if (error) throw error;
+      setViewInv((v) => (v ? { ...v, paid_amount: v.total_amount, status: "paid" } : null));
+      toast("تم تسجيل الدفعة وتحديد الفاتورة كمدفوعة ✓");
+      refreshData && (await refreshData({ invoiceIds: [inv.id] }));
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+      refreshData && refreshData({ invoiceIds: [inv.id] });
+    }
+    setQuickPayBusy(false);
+  };
+
   // Quick payment from invoice view
   const submitQuickPay = async (inv) => {
     if (quickPayBusy) return;
@@ -638,8 +813,23 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           )
           .reduce((s, i) => s + Math.max(0, i.total_amount - i.paid_amount), 0)
       : 0;
+  const walkOut = walkInOutstanding(data);
   return (
     <div>
+      {walkOut.count > 0 && (
+        <div
+          className="alert alert-warning"
+          style={{ marginBottom: 12, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}
+        >
+          <span style={{ flex: 1 }}>
+            ⚠️ فيه {walkOut.count} فاتورة على «عميل نقدي» عليها متبقي {fc(walkOut.total)} — مش بتظهر في
+            مديونيات العملاء. افتح الفاتورة وسجّل الدفعة من هنا.
+          </span>
+          <button className="btn btn-secondary btn-sm" onClick={() => setSearch("عميل نقدي")}>
+            عرض الفواتير
+          </button>
+        </div>
+      )}
       <div
         className="filter-row"
         style={{
@@ -1141,41 +1331,85 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   marginTop: 14,
                 }}
               >
-                <div className="form-group">
-                  <label>حالة الفاتورة</label>
-                  <select
-                    value={form.status || "confirmed"}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        status: e.target.value,
-                      })
-                    }
-                  >
-                    {Object.entries(STATUS_LABELS).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {form.status === "partial" && (
+                {form.id ? (
                   <div className="form-group">
-                    <label>المبلغ المدفوع</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.paid_amount ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          paid_amount: e.target.value,
-                        })
-                      }
-                      placeholder="0.00"
-                    />
+                    <label>المدفوع</label>
+                    <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+                      {fc(form.paid_amount || 0)} من {fc(totals.total_amount)}{" "}
+                      <StatusBadge status={form.status} />
+                      <div style={{ color: "var(--text3)", fontSize: 12 }}>
+                        لتعديل المدفوع استخدم الدفعات (سداد/تعديل دفعة) — تعديل الفاتورة لا يغيّره
+                      </div>
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="form-group">
+                      <label>حالة الفاتورة</label>
+                      <select
+                        value={form.status || "confirmed"}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            status: e.target.value,
+                          })
+                        }
+                      >
+                        {Object.entries(STATUS_LABELS)
+                          .filter(([k]) => k !== "cancelled")
+                          .map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    {form.status === "partial" && (
+                      <div className="form-group">
+                        <label>المبلغ المدفوع</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={form.paid_amount ?? ""}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              paid_amount: e.target.value,
+                            })
+                          }
+                          placeholder="0.00"
+                        />
+                      </div>
+                    )}
+                    {(form.status === "paid" || form.status === "partial") && (
+                      <div className="form-group">
+                        <label>طريقة الدفع</label>
+                        <select
+                          value={form.payment_method || "cash"}
+                          onChange={(e) => setForm({ ...form, payment_method: e.target.value })}
+                        >
+                          {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
+                            <option key={k} value={k}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {form.type === "sale" &&
+                      isWalkInCreditSale({
+                        type: "sale",
+                        client: data.clients.find((c) => c.id === form.client_id),
+                        total: totals.total_amount,
+                        paid: resolveInitialPayment(form, totals.total_amount),
+                      }) && (
+                        <div className="alert alert-warning" style={{ gridColumn: "1 / -1", fontSize: 12 }}>
+                          ⚠️ «عميل نقدي» لازم يدفع بالكامل — اختر «مدفوعة» أو عميلًا مسجّلًا للبيع
+                          الآجل/الجزئي.
+                        </div>
+                      )}
+                  </>
                 )}
                 <div className="form-group">
                   <label>ملاحظات</label>
@@ -1539,30 +1773,8 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                   {viewInv.status !== "paid" && viewInv.status !== "cancelled" && (
                     <button
                       className="btn btn-success btn-sm"
-                      onClick={() => {
-                        changeStatus(viewInv, "paid");
-                        update(
-                          "invoices",
-                          data.invoices.map((i) =>
-                            i.id === viewInv.id
-                              ? {
-                                  ...i,
-                                  paid_amount: viewInv.total_amount,
-                                  status: "paid",
-                                }
-                              : i
-                          )
-                        );
-                        setViewInv((v) =>
-                          v
-                            ? {
-                                ...v,
-                                paid_amount: viewInv.total_amount,
-                                status: "paid",
-                              }
-                            : null
-                        );
-                      }}
+                      disabled={quickPayBusy}
+                      onClick={() => markFullyPaid(viewInv)}
                     >
                       ✓ تحديد كمدفوعة بالكامل
                     </button>

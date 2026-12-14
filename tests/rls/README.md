@@ -60,3 +60,9 @@ bash tests/rls/local/run.sh
 It does not replace a real check on Supabase (PostgREST, Auth, live constraints).
 
 `run.sh` also runs `returns_mfg_test.sql` (returns and manufacturing orders). UI math tests: `npm test`.
+
+## مسارات الفواتير والدفعات الذرّية (20261216000000)
+- `local/invoice_payment_flows_test.sql`: إنشاء/تعديل فاتورة (مخزون + حركات + عدم توليد دفعات وهمية)، تعديل/حذف دفعة،
+  حارس الجلسات المقفولة، منع البيع الآجل/الجزئي على «عميل نقدي»، الصلاحيات، وسجل النشاط.
+- `tests/invoiceFlows.test.mjs`: دوال الواجهة المساعدة (`node --test tests/*.test.mjs`).
+- `supabase/scripts/invoice_payment_drift_audit.sql`: فحص قراءة فقط لتطابق المدفوع مع الدفعات والديون المخفية على العميل النقدي.

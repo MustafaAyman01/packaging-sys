@@ -6,6 +6,7 @@ import { PartyPicker } from "../components/PartyPicker";
 import { searchSaleInvoices } from "../utils/invoiceSearch";
 import { PAYMENT_METHODS } from "../constants/labels";
 import { WALK_IN_CLIENT_NAME, isWalkInClient } from "../utils/walkIn";
+import { isWalkInCreditSale } from "../utils/invoiceFlows";
 import { printReceipt } from "../features/print/printReceipt";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
@@ -202,6 +203,18 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     }
     const paid = +paidAmount || 0;
     const paidToRecord = Math.min(paid, cartTotal);
+    // «عميل نقدي» لازم يدفع بالكامل: الدين عليه مش بيظهر في المديونيات ومش ممكن تحصيله منها
+    if (
+      isWalkInCreditSale({
+        type: "sale",
+        client: data.clients.find((c) => c.id === clientId),
+        total: cartTotal,
+        paid: paidToRecord,
+      })
+    ) {
+      toast("⚠️ العميل النقدي لازم يدفع بالكامل — اختار عميل مسجّل لو البيع آجل أو جزئي");
+      return;
+    }
     const saleStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString(); // هامش 2 دقيقة لفرق الساعات
     setSaleBusy(true);
     try {
@@ -812,7 +825,9 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
               )}
               {+paidAmount < cartTotal && (
                 <div className="pos-remaining-line">
-                  متبقي على العميل: {fc(cartTotal - (+paidAmount || 0))}
+                  {isWalkInClient(data.clients.find((c) => c.id === clientId))
+                    ? "⚠️ العميل النقدي لازم يدفع بالكامل — اختار عميل مسجّل لو البيع آجل أو جزئي"
+                    : `متبقي على العميل: ${fc(cartTotal - (+paidAmount || 0))}`}
                 </div>
               )}
             </div>
