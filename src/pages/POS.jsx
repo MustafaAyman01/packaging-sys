@@ -8,13 +8,7 @@ import { PAYMENT_METHODS } from "../constants/labels";
 import { WALK_IN_CLIENT_NAME, isWalkInClient } from "../utils/walkIn";
 import { isWalkInCreditSale } from "../utils/invoiceFlows";
 import { printReceipt } from "../features/print/printReceipt";
-import {
-  addScannedLine,
-  addManualLine,
-  withLineIds,
-  quantitiesByProduct,
-  countProducts,
-} from "../utils/cart";
+import { addCartLine, withLineIds, quantitiesByProduct, countProducts } from "../utils/cart";
 import { playScanSound, readMuted, saveMuted } from "../utils/scanSound";
 const DEFAULT_CASH_CLIENT_NAME = WALK_IN_CLIENT_NAME;
 const DEFAULT_TAX_RATE = 0;
@@ -85,11 +79,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   }, []);
 
   const noticeSeq = useRef(0);
-  const addProductToCart = (product, { scanned = false } = {}) => {
+  const addProductToCart = (product) => {
     if (!product || !product.is_active) return;
     const lineId = generateId();
     const makeId = () => lineId;
-    setCart((prev) => (scanned ? addScannedLine : addManualLine)(prev, product, makeId));
+    setCart((prev) => addCartLine(prev, product, makeId));
     noticeSeq.current += 1;
     setAddNotice({ key: noticeSeq.current, name: product.name, lineId });
     if (!soundMuted) playScanSound();
@@ -116,7 +110,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     if (!code) return;
     const product = data.products.find((p) => p.is_active && p.sku?.toLowerCase() === code.toLowerCase());
     if (product) {
-      addProductToCart(product, { scanned: true });
+      addProductToCart(product);
       setBarcodeValue("");
     } else {
       toast(`⚠️ مفيش منتج بالكود "${code}"`);

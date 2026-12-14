@@ -1,27 +1,19 @@
 // منطق سطور سلة نقطة البيع. كل سطر ليه line_id مستقل لأن نفس المنتج ممكن يتكرر.
 import { generateId } from "./format.js";
 
-const newLine = (product, quantity, makeId) => ({
-  line_id: makeId(),
-  product_id: product.id,
-  sku: product.sku,
-  name: product.name,
-  quantity,
-  unit_price: product.sale_price || 0,
-  discount_percent: 0,
-});
-
-// المسح: كل عملية = سطر جديد
-export const addScannedLine = (cart, product, makeId = generateId) => [...cart, newLine(product, 1, makeId)];
-
-// الاختيار اليدوي: السلوك القديم (زيادة 1) لكن على آخر سطر للمنتج بس
-export function addManualLine(cart, product, makeId = generateId) {
-  const last = cart.findLast((l) => l.product_id === product.id);
-  if (!last) return [...cart, newLine(product, 0, makeId)];
-  return cart.map((l) =>
-    l === last ? { ...l, quantity: Math.round((l.quantity + 1) * 1000) / 1000, qtyText: undefined } : l
-  );
-}
+// أي إضافة (مسح أو اختيار يدوي) = سطر جديد بكمية 1، من غير دمج
+export const addCartLine = (cart, product, makeId = generateId) => [
+  ...cart,
+  {
+    line_id: makeId(),
+    product_id: product.id,
+    sku: product.sku,
+    name: product.name,
+    quantity: 1,
+    unit_price: product.sale_price || 0,
+    discount_percent: 0,
+  },
+];
 
 // المسودات والبيعات المعلّقة القديمة ما فيهاش line_id
 export const withLineIds = (cart, makeId = generateId) =>

@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addScannedLine,
-  addManualLine,
+  addCartLine,
   withLineIds,
   quantitiesByProduct,
   countProducts,
@@ -13,7 +12,7 @@ const id = () => `l${++n}`;
 const p = { id: "p1", sku: "A", name: "منتج", sale_price: 10 };
 
 test("كل مسح يضيف سطر مستقل والإجمالي ثابت", () => {
-  const cart = addScannedLine(addScannedLine([], p, id), p, id);
+  const cart = addCartLine(addCartLine([], p, id), p, id);
   assert.equal(cart.length, 2);
   assert.notEqual(cart[0].line_id, cart[1].line_id);
   assert.equal(cart.reduce((s, l) => s + l.quantity * l.unit_price, 0), 20);
@@ -21,9 +20,9 @@ test("كل مسح يضيف سطر مستقل والإجمالي ثابت", () =>
   assert.equal(countProducts(cart), 1);
 });
 
-test("الاختيار اليدوي يزود آخر سطر بس", () => {
-  const cart = addManualLine(addScannedLine(addScannedLine([], p, id), p, id), p, id);
-  assert.deepEqual(cart.map((l) => l.quantity), [1, 2]);
+test("تكرار الإضافة ما بيزودش كمية أي سطر", () => {
+  const cart = [p, p, p].reduce((c, x) => addCartLine(c, x, id), []);
+  assert.deepEqual(cart.map((l) => l.quantity), [1, 1, 1]);
 });
 
 test("المسودات القديمة تاخد line_id", () => {
