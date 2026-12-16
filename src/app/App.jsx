@@ -39,6 +39,13 @@ import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES } from "../uti
 import { applyStockDeltaLocal } from "../utils/stock";
 import { t, LANG_STORAGE_KEY } from "../i18n";
 
+const UI_THEMES = [
+  { id: "dark", label: "Dark" },
+  { id: "erp", label: "ERP Pro" },
+  { id: "modern", label: "Modern" },
+];
+const UI_THEME_ATTR = { dark: "dark", erp: "light", modern: "modern" };
+
 export function App({ features, session, profile, trialEndsAt }) {
   const [data, setData] = useState(SUPABASE_ENABLED ? EMPTY_DATA_TEMPLATE : loadData);
   const [page, setPage] = useState("dashboard");
@@ -49,37 +56,24 @@ export function App({ features, session, profile, trialEndsAt }) {
     document.body.classList.toggle("sidebar-locked", sidebarOpen);
     return () => document.body.classList.remove("sidebar-locked");
   }, [sidebarOpen]);
-  const [theme, setTheme] = useState(() => {
+  const [uiTheme, setUiTheme] = useState(() => {
     try {
-      const saved = localStorage.getItem("theme");
-      return saved === "dark" || saved === "pro" ? saved : "light";
+      const saved = localStorage.getItem("ui-theme");
+      if (UI_THEMES.some((x) => x.id === saved)) return saved;
+      return localStorage.getItem("theme") === "dark" ? "dark" : "erp";
     } catch {
-      return "light";
+      return "erp";
     }
   });
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    const root = document.documentElement;
+    root.setAttribute("data-theme", UI_THEME_ATTR[uiTheme]);
+    root.setAttribute("data-layout", "erp");
     try {
-      localStorage.setItem("theme", theme);
+      localStorage.setItem("ui-theme", uiTheme);
     } catch {}
-  }, [theme]);
-  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
-  const toggleProTheme = () => setTheme((t) => (t === "pro" ? "light" : "pro"));
-  const [layout, setLayout] = useState(() => {
-    try {
-      return localStorage.getItem("layout") === "erp" ? "erp" : "default";
-    } catch {
-      return "default";
-    }
-  });
-  useEffect(() => {
-    document.documentElement.setAttribute("data-layout", layout);
-    try {
-      localStorage.setItem("layout", layout);
-    } catch {}
-  }, [layout]);
-  const toggleLayout = () => setLayout((l) => (l === "erp" ? "default" : "erp"));
-  const isErp = layout === "erp";
+  }, [uiTheme]);
+  const isErp = true;
   const [org, setOrg] = useState(null);
   const [lang, setLang] = useState(() => localStorage.getItem(LANG_STORAGE_KEY) || "ar");
   const toggleLang = () => {
@@ -557,7 +551,9 @@ export function App({ features, session, profile, trialEndsAt }) {
   });
   const currentNav = navItems.find((n) => n.id === page);
   const readOnly =
-    !!currentNav && getPageAccess(profile, currentNav, myRole) === ACCESS_VIEW && !VIEW_ONLY_PAGES.includes(page);
+    !!currentNav &&
+    getPageAccess(profile, currentNav, myRole) === ACCESS_VIEW &&
+    !VIEW_ONLY_PAGES.includes(page);
   readOnlyRef.current = readOnly;
   const groups = [...new Set(navItems.map((n) => n.group))];
   const pageTitles = Object.fromEntries(navItems.map((n) => [n.id, t("nav", n.id, lang)]));
@@ -597,9 +593,18 @@ export function App({ features, session, profile, trialEndsAt }) {
     if (navItems.length && !navItems.find((n) => n.id === page)) setPage("dashboard");
   }, [features, myRole]);
   const pages = {
-    dashboard: <Dashboard data={data} setPage={setPage} getStockQty={getStockQty} lang={lang} features={features} />,
+    dashboard: (
+      <Dashboard data={data} setPage={setPage} getStockQty={getStockQty} lang={lang} features={features} />
+    ),
     products: (
-      <Products data={data} update={update} updateStock={updateStock} getStockQty={getStockQty} toast={toast} lang={lang} />
+      <Products
+        data={data}
+        update={update}
+        updateStock={updateStock}
+        getStockQty={getStockQty}
+        toast={toast}
+        lang={lang}
+      />
     ),
     stock: (
       <Stock
@@ -998,32 +1003,20 @@ export function App({ features, session, profile, trialEndsAt }) {
               >
                 {lang === "ar" ? "EN" : "AR"}
               </button>
-              <button
-                className="theme-toggle"
-                onClick={toggleTheme}
-                title={theme === "dark" ? "الوضع الفاتح" : "الوضع الغامق"}
-                aria-label="تبديل الثيم"
-              >
-                {theme === "dark" ? "☀️" : "🌙"}
-              </button>
-              <button
-                className="theme-toggle theme-toggle-pro"
-                onClick={toggleProTheme}
-                title={theme === "pro" ? "الرجوع للثيم الفاتح" : "تفعيل ثيم Pro"}
-                aria-label="ثيم Pro"
-                aria-pressed={theme === "pro"}
-              >
-                Pro
-              </button>
-              <button
-                className={`theme-toggle erp-toggle${isErp ? " active" : ""}`}
-                onClick={toggleLayout}
-                title={isErp ? "الرجوع للتخطيط الأصلي" : "تفعيل تخطيط ERP Pro"}
-                aria-label="تخطيط ERP Pro"
-                aria-pressed={isErp}
-              >
-                ERP Pro
-              </button>
+              <div className="theme-switch" role="radiogroup" aria-label="الثيم">
+                {UI_THEMES.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={uiTheme === x.id}
+                    className={uiTheme === x.id ? "active" : ""}
+                    onClick={() => setUiTheme(x.id)}
+                  >
+                    {x.label}
+                  </button>
+                ))}
+              </div>
               {profile && (
                 <span
                   style={{
@@ -1057,7 +1050,11 @@ export function App({ features, session, profile, trialEndsAt }) {
               {trialEndsAt &&
                 (() => {
                   const trialDate = new Date(trialEndsAt);
-                  const trialMidnight = new Date(trialDate.getFullYear(), trialDate.getMonth(), trialDate.getDate());
+                  const trialMidnight = new Date(
+                    trialDate.getFullYear(),
+                    trialDate.getMonth(),
+                    trialDate.getDate()
+                  );
                   const now = new Date();
                   const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                   const daysLeft = Math.round((trialMidnight - nowMidnight) / 86400000);

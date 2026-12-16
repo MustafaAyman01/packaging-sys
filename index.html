@@ -8,8 +8,11 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("theme");
-          if (t === "dark" || t === "pro") document.documentElement.setAttribute("data-theme", t);
+          var u = localStorage.getItem("ui-theme");
+          var t = u || (localStorage.getItem("theme") === "dark" ? "dark" : "erp");
+          var r = document.documentElement;
+          r.setAttribute("data-layout", "erp");
+          r.setAttribute("data-theme", t === "dark" ? "dark" : t === "modern" ? "modern" : "light");
         } catch (e) {}
       })();
     </script>
