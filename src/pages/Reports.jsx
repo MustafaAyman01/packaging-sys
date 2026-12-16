@@ -9,11 +9,10 @@ import { t } from "../i18n";
 export function Reports({ data, getStockQty, org, lang }) {
   const [tab, setTab] = useState("kpi");
   const [period, setPeriod] = useState("month");
-  const [productSort, setProductSort] = useState("revenue"); // "revenue" | "profit"
+  const [productSort, setProductSort] = useState("revenue");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
 
-  // ── Date range helpers ──────────────────────────────────────────────────────
   const getRange = (p) => {
     const now = new Date();
     const y = now.getFullYear(),
@@ -91,7 +90,6 @@ export function Reports({ data, getStockQty, org, lang }) {
   };
   const inRange = (dateStr, range) => {
     if (!dateStr) return false;
-    // تواريخ YYYY-MM-DD بتتفسّر محليًا (مش UTC) عشان اليوم ما يزحش لفترة تانية بحسب المنطقة الزمنية
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr));
     const d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(dateStr);
     return d >= range.from && d <= range.to;
@@ -99,7 +97,6 @@ export function Reports({ data, getStockQty, org, lang }) {
   const range = getRange(period);
   const prevRange = getPrevRange(period);
 
-  // ── Filtered data for current and previous period ──────────────────────────
   const filterInvs = (r, type) =>
     data.invoices.filter((i) => i.type === type && i.status !== "cancelled" && inRange(i.invoice_date, r));
   const salesCur = filterInvs(range, "sale");
@@ -113,10 +110,6 @@ export function Reports({ data, getStockQty, org, lang }) {
   const salAdvCur = sumAdvanceDeductions(data.salary_payments, (sp) => inRange(sp.payment_date, range));
   const salAdvPrev = sumAdvanceDeductions(data.salary_payments, (sp) => inRange(sp.payment_date, prevRange));
   const sum = (arr, key) => arr.reduce((s, x) => s + (x[key] || 0), 0);
-  // مصاريف التصنيع (مغسلة، قص، خياطة...) — مصروف نقدي حقيقي لازم يتخصم من صافي الربح
-  // برضو، مش بس يزوّد تكلفة تقييم المخزون. متجمعوش مع تكلفة الخامة لأنها اتخصمت
-  // أصلاً مرة واحدة ضمن المشتريات وقت شرائها. وبرضو مستبعدين الأوامر اللي اتسجلت
-  // تكلفتها فعلاً من خلال فاتورة مشتريات و/أو مصروفات عادية (costs_externally_recorded).
   const mfgCur = (data.manufacturing_orders || [])
     .filter((o) => inRange(o.order_date, range))
     .filter((o) => !o.costs_externally_recorded && !o.contractor_invoice_id);
@@ -127,9 +120,9 @@ export function Reports({ data, getStockQty, org, lang }) {
   const totalMfgCostsPrev = sum(mfgPrev, "expenses_total");
   const pct = (cur, prev) => {
     if (prev === 0 || prev === null || prev === undefined) return null;
-    if (Math.abs(prev) < 0.01) return null; // تجنب القسمة على أرقام قريبة من الصفر
+    if (Math.abs(prev) < 0.01) return null;
     const result = Math.round(((cur - prev) / Math.abs(prev)) * 100);
-    if (Math.abs(result) > 999) return null; // لو النسبة غير منطقية، اخفيها
+    if (Math.abs(result) > 999) return null;
     return result;
   };
   const arrow = (n) => (n === null ? "" : n > 0 ? "↑" : n < 0 ? "↓" : "=");
@@ -154,10 +147,8 @@ export function Reports({ data, getStockQty, org, lang }) {
   const collectedCur = salesCur.reduce((s, i) => s + i.paid_amount, 0);
   const collectedPrev = salesPrev.reduce((s, i) => s + i.paid_amount, 0);
 
-  // ── All-time (unfiltered) data — used for receivables/payables which must NOT depend on the period filter ──
   const allTimeSales = data.invoices.filter((i) => i.type === "sale" && i.status !== "cancelled");
   const allTimePurch = data.invoices.filter((i) => i.type === "purchase" && i.status !== "cancelled");
-  // دفعات "على الحساب" غير مربوطة بفاتورة معينة (فرق/مقدم مستحق للعميل أو المورد) — لازم تتخصم من رصيده
   const unappliedByClient = getUnappliedMap(data, "client");
   const unappliedBySupplier = getUnappliedMap(data, "supplier");
   const totalUnappliedClient = Object.values(unappliedByClient).reduce((s, v) => s + v, 0);
@@ -167,7 +158,6 @@ export function Reports({ data, getStockQty, org, lang }) {
     allTimeSales.filter((i) => !isWalkInInvoice(i, walkInIds)).reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedClient;
   const totalPayablesAllTime =
     allTimePurch.reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedSupplier;
-  // كشف مديونيات: مديونية كل عميل/مورد على حدة (لكل الأوقات)، للطباعة
   const clientDebtsList = data.clients
     .filter((c) => !isWalkInClient(c))
     .map((c) => ({ ...c, balance: getPartyBalance(data, "client", c.id) }))
@@ -177,8 +167,6 @@ export function Reports({ data, getStockQty, org, lang }) {
     .map((s) => ({ ...s, balance: getPartyBalance(data, "supplier", s.id) }))
     .filter((s) => s.balance > 0.01)
     .sort((a, b) => b.balance - a.balance);
-  // كشف أرصدة دائنة: عملاء دفعوا زيادة عن المستحق عليهم (رصيد ليهم عندنا)،
-  // وموردين دفعنالهم زيادة عن المستحق عليهم (رصيد لينا عندهم)
   const clientCreditsList = data.clients
     .filter((c) => !isWalkInClient(c))
     .map((c) => ({ ...c, balance: getPartyBalance(data, "client", c.id) }))
@@ -191,7 +179,6 @@ export function Reports({ data, getStockQty, org, lang }) {
     .map((s) => ({ ...s, balance: -s.balance }))
     .sort((a, b) => b.balance - a.balance);
 
-  // Period-bound totals (used by "financial" tab cards — these intentionally follow the selected period)
   const periodSales = salesCur;
   const periodPurch = purchCur;
   const periodExp = expCur;
@@ -205,7 +192,7 @@ export function Reports({ data, getStockQty, org, lang }) {
     salesCur
       .flatMap((i) => i.items || [])
       .forEach((it) => {
-        const key = it.product_id || it.product_name; // احتياطًا لو فُقد الـ id بالكامل
+        const key = it.product_id || it.product_name;
         const prod = data.products.find((p) => p.id === it.product_id);
         if (!byProduct[key]) {
           byProduct[key] = {
@@ -250,7 +237,6 @@ export function Reports({ data, getStockQty, org, lang }) {
     custom: "مخصص",
   };
 
-  // KPI card component (inline)
   const KpiCard = ({
     label,
     value,
@@ -264,7 +250,7 @@ export function Reports({ data, getStockQty, org, lang }) {
     suffix = "",
     isCount = false,
   }) => {
-    const p = prev; // prev is already the computed percentage from pct()
+    const p = prev;
     const fmt = (v) => (isCount ? (+v || 0).toLocaleString("en-EG") : fc(v));
     return (
       <div

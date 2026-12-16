@@ -1,8 +1,6 @@
 import { printInvoice } from "./printInvoice";
 import { printReceipt } from "./printReceipt";
 
-// مقاسات الطباعة المتاحة لفواتير البيع والشراء: "a4" (القالب الكامل) أو "receipt" (إيصال حراري 80mm).
-// طبقة عرض فقط: بتحوّل بيانات الفاتورة المعروضة لشكل القالب المطلوب، بدون أي حفظ أو استعلام.
 export function printInvoiceBySize(inv, data, org, size = "a4") {
   if (size !== "receipt") return printInvoice(inv, data, org);
   const items = (inv.items || []).map((item) => {

@@ -1,8 +1,6 @@
 import { fc, fd, today } from "../../utils/format";
 import { esc } from "./escape";
 
-// محضر جرد مخزون احترافي: بيوضح لكل منتج الرصيد الدفتري، الجرد الفعلي، الفرق،
-// وقيمة الفرق بسعر التكلفة، بالإضافة لتوقيعات معتمدة في الآخر.
 export function printStocktakeSheet(rows, org, meta) {
   const counted = rows.filter((r) => r.counted !== "" && r.counted != null);
   const diffRows = counted.filter((r) => r.diff !== 0);

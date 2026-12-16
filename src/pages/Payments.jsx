@@ -10,16 +10,16 @@ import { isInvoiceFlowsReady } from "../services/backend";
 export function Payments({ data, update, toast, lang, refreshData, myRole }) {
   const [saving, setSaving] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
-  const [flowsReady, setFlowsReady] = useState(false); // migration 20261216000000 متطبق؟
+  const [flowsReady, setFlowsReady] = useState(false);
   useEffect(() => {
     isInvoiceFlowsReady()
       .then(setFlowsReady)
       .catch(() => setFlowsReady(false));
   }, []);
   const canDeletePayment = flowsReady && (myRole === "owner" || myRole === "admin");
-  const [idemKey, setIdemKey] = useState(() => generateId()); // مفتاح idempotency لكل محاولة تسجيل — إعادة الضغط/إعادة الإرسال لا تكرر القيد
+  const [idemKey, setIdemKey] = useState(() => generateId());
   const [showModal, setShowModal] = useState(false);
-  const [mode, setMode] = useState("invoice"); // "invoice" | "account"
+  const [mode, setMode] = useState("invoice");
   const [editingPayment, setEditingPayment] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [invoiceSearch, setInvoiceSearch] = useState("");
@@ -68,9 +68,8 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
           i.status !== "cancelled" &&
           i.total_amount > i.paid_amount
       )
-      .sort((a, b) => (a.invoice_date || "").localeCompare(b.invoice_date || "")); // الأقدم أولًا
+      .sort((a, b) => (a.invoice_date || "").localeCompare(b.invoice_date || ""));
   };
-  // توزيع دفعة عامة على أقدم فواتير العميل/المورد المستحقة (FIFO) — الحساب النهائي والتنفيذ على السيرفر (record_payment)
   const buildAllocations = (partyType, partyId, totalAmount) => {
     let remaining = totalAmount;
     const allocations = [];
@@ -167,7 +166,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
         }));
     } catch (e) {
       toast(`⚠️ ${e.message}`);
-      // فشل (مثلاً بيانات قديمة): نحدّث الفواتير المعنية بس عشان الأرصدة تتصحح
       refreshData && refreshData({ invoiceIds: allocations.map((a) => a.invoice_id) });
     }
     setSaving(false);
@@ -222,7 +220,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
     setEditBusy(true);
     try {
       if (ready) {
-        // ذرّي على السيرفر: الدفعة + paid_amount + حالة الفاتورة في معاملة واحدة، ويحترم الجلسات المقفولة
         const { error } = await sb.rpc("update_payment_with_effects", {
           p_payment_id: p.id,
           p_amount: newAmount,
@@ -237,7 +234,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
         toast("تم تعديل الدفعة ✓");
         return;
       }
-      // قبل تطبيق الـ migration: نفس المسار القديم لكن لا نلمس الفاتورة لو فشل تعديل الدفعة
       const updatedPayment = {
         ...p,
         amount: newAmount,
@@ -256,7 +252,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
         toast(`⚠️ فشل تعديل الدفعة ولم تتغير الفاتورة: ${payErrors[0].message}`);
         return;
       }
-      // لو الدفعة مربوطة بفاتورة معينة، نعدّل المبلغ المدفوع للفاتورة بالفرق فقط
       if (p.invoice_id) {
         const delta = newAmount - p.amount;
         if (delta !== 0) {
@@ -281,7 +276,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
             })
           );
           if (invErrors && invErrors.length) {
-            // نرجّع الدفعة كما كانت حتى لا يحدث عدم تطابق
             await update("payments", previousPayments);
             toast(`⚠️ فشل تحديث الفاتورة فتم التراجع عن تعديل الدفعة: ${invErrors[0].message}`);
             return;
@@ -318,7 +312,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
       setEditBusy(false);
     }
   };
-  // دفعات فواتير العميل السريع النقدي = مبيعات نقدية مباشرة للخزنة، مش سندات قبض تحصيل
   const walkInIds = getWalkInClientIds(data);
   const isWalkInPayment = (p) => {
     const inv = p.invoice_id ? data.invoices.find((i) => i.id === p.invoice_id) : null;
@@ -676,7 +669,6 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
                     (() => {
                       const balance = getPartyBalance(data, form.party_type, form.party_id);
                       const isClient = form.party_type === "client";
-                      // بنفس منطق كشف الحساب: موجب = مستحق منه/عليه، سالب = هو اللي له رصيد عندنا
                       const owesUs = balance > 0.01;
                       const weOwe = balance < -0.01;
                       return (

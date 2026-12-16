@@ -1,5 +1,3 @@
-// بحث فواتير البيع (للمرتجعات) برقم الفاتورة أو باسم/كود أي منتج جواها.
-// بيرجّع [{ inv, byNumber, matchedProducts }] — الأحدث الأول، وبحد أقصى `limit` نتيجة.
 export function searchSaleInvoices(invoices, products, query, limit = 12) {
   const q = (query || "").trim().toLowerCase();
   if (!q) return [];

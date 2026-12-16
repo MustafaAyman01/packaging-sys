@@ -1,6 +1,3 @@
-// حسابات المرتجع — نفس منطق record_invoice_return على السيرفر.
-
-// مرتجعات شاشة الفواتير القديمة لم تكن تسجل returned_quantity، لكنها موجودة في حركات المخزون.
 function legacyReturnedByProduct(inv, movements) {
   const prefix = `مرتجع فاتورة ${inv.invoice_number} — `;
   const since = String(inv.created_at || "").slice(0, 10);
@@ -13,7 +10,6 @@ function legacyReturnedByProduct(inv, movements) {
   return out;
 }
 
-// الكمية المتبقية القابلة للإرجاع لكل بند: { itemId: qty }
 export function remainingQtys(inv, movements) {
   const legacy = legacyReturnedByProduct(inv, movements);
   const out = {};
@@ -34,7 +30,6 @@ export const hasReturns = (inv, movements) => {
   return (inv.items || []).some((it) => left[it.id] < it.quantity);
 };
 
-// الإجماليات بعد المرتجع: الخصم يتوزع بالنسبة، والضريبة على الصافي.
 export function computeReturn(inv, qtys) {
   const gross = (inv.items || []).reduce((s, it) => {
     const unit = it.quantity > 0 ? it.total_price / it.quantity : 0;

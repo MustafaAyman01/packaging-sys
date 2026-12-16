@@ -16,7 +16,7 @@ export function Clients({ data, update, toast, org, lang }) {
   const autoMergedRef = useRef(new Set());
   const [showInactive, setShowInactive] = useState(false);
   const filtered = data.clients
-    .filter((c) => !isWalkInClient(c)) // العميل السريع النقدي مش بيظهر في العملاء/كشوف الحسابات
+    .filter((c) => !isWalkInClient(c))
     .filter((c) => showInactive || c.is_active)
     .filter((c) => !search || c.name.includes(search) || c.phone.includes(search));
   const openNew = () => {
@@ -113,14 +113,10 @@ export function Clients({ data, update, toast, org, lang }) {
     toast(c.is_active ? "تم إيقاف العميل" : "تم تفعيل العميل");
   };
   const getBalance = (id) => getPartyBalance(data, "client", id);
-  // عدد الفواتير المرتبطة بالعميل — بنستخدمه كمعيار لاختيار "الأساسي" تلقائي
-  // (اللي عليه فواتير أكتر غالباً هو السجل الأصلي، مش المكرر بالغلط)
   const invoiceCount = (id) => data.invoices.filter((i) => i.client_id === id).length;
   const duplicateGroups = findDuplicateGroups(data.clients).map((ids) =>
     ids.map((id) => data.clients.find((c) => c.id === id)).filter(Boolean)
   );
-  // دمج مجموعة تكرار تلقائياً من غير تدخل — بيختار "الأساسي" هو اللي عليه فواتير
-  // أكتر (الأقدم في الاستخدام)، وينقل كل حاجة من الباقيين ليه ويوقفهم
   const mergeGroup = (members) => {
     const primary_id = [...members].sort(
       (a, b) => invoiceCount(b.id) - invoiceCount(a.id) || (a.created_at || "").localeCompare(b.created_at || "")

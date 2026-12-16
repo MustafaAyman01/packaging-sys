@@ -24,20 +24,20 @@ import {
 
 export function Invoices({ data, update, updateStock, toast, org, lang, refreshData }) {
   const [quickPayBusy, setQuickPayBusy] = useState(false);
-  const [quickPayKey, setQuickPayKey] = useState(() => generateId()); // idempotency: الضغط المتكرر لا يكرر الدفعة
+  const [quickPayKey, setQuickPayKey] = useState(() => generateId());
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [dueFilter, setDueFilter] = useState(""); // "" | "overdue" | "soon" | "sort_due"
+  const [dueFilter, setDueFilter] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [viewInv, setViewInv] = useState(null);
-  const [printTarget, setPrintTarget] = useState(null); // الفاتورة المعروض لها اختيار مقاس الطباعة (UI فقط)
+  const [printTarget, setPrintTarget] = useState(null);
   const [returnInv, setReturnInv] = useState(null);
   const [returnQtys, setReturnQtys] = useState({});
   const [returnBusy, setReturnBusy] = useState(false);
-  const [returnId, setReturnId] = useState(null); // idempotency
-  const [newInvoiceId, setNewInvoiceId] = useState(null); // idempotency لإنشاء فاتورة جديدة (يتغير مع كل فتح للفورم)
+  const [returnId, setReturnId] = useState(null);
+  const [newInvoiceId, setNewInvoiceId] = useState(null);
   const [form, setForm] = useState({});
   const [items, setItems] = useState([]);
   const [originalItems, setOriginalItems] = useState([]);
@@ -47,7 +47,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     reference_number: "",
     notes: "",
   });
-  const [kindFilter, setKindFilter] = useState(""); // "" | "invoices" | "returns"
+  const [kindFilter, setKindFilter] = useState("");
   const [viewReturn, setViewReturn] = useState(null);
   const returnEntries = useMemo(
     () => buildReturnEntries(data),
@@ -97,7 +97,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       }
       return b.invoice_date.localeCompare(a.invoice_date) || (b.created_at || "").localeCompare(a.created_at || "");
     });
-  // المرتجعات ملهاش حالة ولا تاريخ استحقاق، فبتختفي لما أي فلتر منهم يتفعّل
   const shownReturns =
     kindFilter === "invoices" || statusFilter || dueFilter
       ? []
@@ -151,8 +150,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     ]);
     setOriginalItems([]);
     setShowModal(true);
-    // تحديث الرقم بالقيمة الحقيقية من قاعدة البيانات (بيغطي أي بيانات مضافة يدوي/SQL
-    // مش موجودة في الذاكرة المحلية للمتصفح)
     if (org?.id) {
       fetchNextInvoiceNumber(org.id, type).then((num) => {
         setForm((f) => (f.type === type && !f.id ? { ...f, invoice_number: num } : f));
@@ -164,7 +161,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       toast("⚠️ لا يمكن تعديل فاتورة ملغاة");
       return;
     }
-    // التعديل يعيد حساب الإجمالي من الكميات الأصلية فيلغي أثر المرتجع
     if (hasReturns(inv, data.stock_movements)) {
       toast("⚠️ لا يمكن تعديل فاتورة عليها مرتجع");
       return;
@@ -286,12 +282,9 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       setReturnBusy(false);
     }
   };
-  // وضع بدون Supabase، أو قبل تطبيق الـ migration
   const saveReturnLocal = (inv, linesToReturn) => {
     const sessionNote = `مرتجع فاتورة ${inv.invoice_number} — ${fd(today())}`;
     const newMovements = linesToReturn.map(({ item, qty }) => {
-      // بنستخدم متوسط سعر الوحدة الفعلي بعد الخصم (total_price / quantity) عشان
-      // قيمة المرتجع تتحسب صح حتى لو كان على البند خصم وقت البيع/الشراء
       const effectiveUnitPrice = item.quantity > 0 ? item.total_price / item.quantity : 0;
       if (item.product_id) updateStock(item.product_id, inv.type === "sale" ? qty : -qty);
       return {
@@ -325,10 +318,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     closeReturn();
     if (viewInv?.id === inv.id) setViewInv(updatedInvoice);
   };
-  // تحديث سعر التكلفة (cost_price) في المنتجات بآخر سعر شراء وارد في فاتورة مشتريات.
-  // الفواتير القديمة بتحتفظ بسعرها لأن unit_price متخزن جوه بنود كل فاتورة.
-  // عند تعديل فاتورة قديمة: منحدّثش السعر إلا لو هي آخر فاتورة شراء للمنتج ده،
-  // عشان تعديل فاتورة قديمة ما يرجّعش السعر لرقم أقدم.
   const syncCostPrices = async (invoiceItems, invoiceId, invoiceDate) => {
     const newPrices = {};
     invoiceItems.forEach((i) => {
@@ -354,8 +343,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     if (changed) await update("products", nextProducts);
   };
 
-  // المسار الذرّي: الفاتورة وبنودها والمخزون وحركاته والدفعة الأولية في معاملة واحدة على السيرفر.
-  // تعديل فاتورة موجودة لا يغيّر المدفوع ولا يولّد دفعات — المدفوع يُدار من جدول الدفعات فقط.
   const saveInvoiceAtomic = async (totals, isEdit) => {
     const isSale = form.type === "sale";
     if (!(isSale ? form.client_id : form.supplier_id)) {
@@ -424,26 +411,21 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
         }));
     } catch (e) {
       toast(`⚠️ ${e.message}`);
-      // تعارض إصدار: نحدّث الفاتورة المحلية ليعيد المستخدم المحاولة على أحدث نسخة
       if (e.code === "40001" && form.id) refreshData && refreshData({ invoiceIds: [form.id] });
     }
   };
 
   const saveInvoice = async () => {
-    if (saving) return; // منع الضغط المتكرر على "حفظ" أثناء تنفيذ عملية سابقة
+    if (saving) return;
     if (!items.some((i) => i.product_id)) return;
     const isEdit = !!form.id;
-    // المسار الذرّي (RPC) متاح بعد تطبيق migration 20261216000000؛ قبلها نكمل على المسار القديم
     let flowsReady;
     try {
       flowsReady = await isInvoiceFlowsReady();
     } catch (e) {
-      // خطأ اتصال مؤقت: مش هنرجع للمسار القديم بدون ما نتأكد — نوقف الحفظ ونطلب إعادة المحاولة
       toast(`⚠️ تعذر الاتصال بالسيرفر، حاول مرة أخرى: ${e.message}`);
       return;
     }
-    // Guard against duplicate invoice numbers (unique per type per org in the DB)
-    // (في المسار الذرّي الرقم بيتولّد على السيرفر فمفيش داعي للفحص)
     const dupNumber =
       !flowsReady &&
       data.invoices.some(
@@ -459,15 +441,12 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       }
       return;
     }
-    // حساب فرق الكميات بالنسبة لفاتورة بتتعدل، بحيث الكمية الأصلية للفاتورة نفسها
-    // متتحسبش كـ"محجوزة" على المخزون الحالي
     const oldQtyMap = {};
     if (isEdit) {
       originalItems.forEach((i) => {
         oldQtyMap[i.product_id] = (oldQtyMap[i.product_id] || 0) + (i.quantity || 0);
       });
     }
-    // Check stock for sale invoices
     if (form.type === "sale") {
       const shortItems = items
         .filter((i) => i.product_id)
@@ -489,8 +468,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     setSaving(true);
     try {
       const totals = calcTotals(items, form.discount_amount, form.tax_rate);
-      // تحذير الحد الأقصى للمديونية — بس لفواتير جديدة (مش تعديل) عشان منزعجش
-      // المستخدم كل مرة يفتح فاتورة قديمة كانت أصلاً فوق الحد وقت إنشائها
       if (!isEdit) {
         if (form.type === "sale" && form.client_id) {
           const client = data.clients.find((c) => c.id === form.client_id);
@@ -529,7 +506,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
               }
             }
           }
-          // الحد الأقصى العام لإجمالي مديونيتك على كل الموردين مع بعض
           if (org?.max_total_payables) {
             const totalPayablesNow = data.suppliers.reduce(
               (s, sup) => s + Math.max(0, getPartyBalance(data, "supplier", sup.id)),
@@ -567,9 +543,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             product_sku: prod?.sku || "",
           };
         });
-      // تحديد المبلغ المدفوع حسب حالة الفاتورة: مدفوعة بالكامل = إجمالي الفاتورة،
-      // جزئي = المبلغ اللي المستخدم دخّله (بحد أقصى إجمالي الفاتورة)، غير كده = صفر
-      // (تعديل فاتورة موجودة لا يغيّر المدفوع أبدًا — المدفوع يُدار من جدول الدفعات فقط)
       const previousPaidForEdit = isEdit ? data.invoices.find((i) => i.id === form.id)?.paid_amount || 0 : 0;
       if (isEdit && previousPaidForEdit > totals.total_amount + 0.01) {
         toast(
@@ -620,7 +593,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           previousInvoices.map((i) => (i.id === form.id ? inv : i))
         );
         if (!errors || !errors.length) {
-          // تعديل المخزون بالفرق فقط بين الكميات القديمة والجديدة لكل منتج
           const newQtyMap = {};
           invoiceItems.forEach((i) => {
             newQtyMap[i.product_id] = (newQtyMap[i.product_id] || 0) + (i.quantity || 0);
@@ -646,8 +618,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       let errors = [];
       let attempt = 0;
       const previousInvoices = data.invoices;
-      // نجيب الرقم الحقيقي من السيرفر مباشرة قبل أول محاولة حفظ، بدل ما نعتمد
-      // على الرقم المعروض في الشاشة اللي ممكن يكون لسه قديم/مؤقت
       if (org?.id) {
         invoiceNumber = await fetchNextInvoiceNumber(org.id, form.type);
       }
@@ -667,8 +637,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             updateStock(item.product_id, form.type === "sale" ? -item.quantity : item.quantity);
           });
           if (form.type === "purchase") await syncCostPrices(invoiceItems, inv.id, inv.invoice_date);
-          // لو الفاتورة اتسجّلت بمبلغ مدفوع (كاملة أو جزئي)، نسجّله كدفعة فعلية
-          // في كشف الحساب/شاشة المدفوعات — مش بس رقم داخل الفاتورة نفسها
           if (resolvedPaidAmount > 0.009) {
             const payment = {
               id: generateId(),
@@ -685,13 +653,9 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           toast("تم حفظ الفاتورة ✓");
           return;
         }
-        // فشل الحفظ فعليًا — نرجّع القائمة زي ما كانت ومنلمسش المخزون
-        // (بننتظر الرجوع يخلص قبل أي محاولة تانية عشان منسبقش بعض)
         await update("invoices", previousInvoices);
         const isDupNumber = /invoice_number|duplicate key/i.test(errors[0].message || "");
         if (isDupNumber && org?.id) {
-          // رقم الفاتورة اتعارض مع حاجة موجودة فعليًا في قاعدة البيانات (زي بيانات
-          // اتضافت من SQL مباشرة) — نجيب رقم حقيقي من السيرفر ونجرب تاني تلقائي
           invoiceNumber = await fetchNextInvoiceNumber(org.id, form.type);
           attempt++;
           continue;
@@ -705,7 +669,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     }
   };
 
-  // Change invoice status
   const changeStatus = async (inv, newStatus) => {
     if (newStatus === "cancelled" && !confirm("هتلغي الفاتورة؟ ده هيرجع المخزون.")) return;
     const errors = await update(
@@ -723,7 +686,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       return;
     }
     if (newStatus === "cancelled") {
-      // نعكس المتبقي فقط: ما تم إرجاعه رجع للمخزون بالفعل
       const left = remainingQtys(inv, data.stock_movements);
       (inv.items || []).forEach((item) => {
         if (item.product_id && left[item.id] > 0)
@@ -741,12 +703,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     toast("تم تغيير الحالة ✓");
   };
 
-  // «تحديد كمدفوعة بالكامل»: يسجّل دفعة رسمية بالمتبقي (تظهر في الدفعات وكشف الحساب والخزنة)
   const markFullyPaid = async (inv) => {
     if (quickPayBusy) return;
     const due = round2(inv.total_amount - inv.paid_amount);
     if (due <= 0.009) {
-      // المبلغ مسدد فعلًا لكن الحالة قديمة — نصحّح الحالة فقط
       await update(
         "invoices",
         data.invoices.map((i) => (i.id === inv.id ? { ...i, status: "paid" } : i))
@@ -756,7 +716,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       return;
     }
     if (!sb) {
-      // وضع بدون Supabase: دفعة محلية + تحديث الفاتورة
       await update("payments", [
         ...data.payments,
         {
@@ -803,7 +762,6 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     setQuickPayBusy(false);
   };
 
-  // Quick payment from invoice view
   const submitQuickPay = async (inv) => {
     if (quickPayBusy) return;
     if (!quickPay.amount || +quickPay.amount <= 0) return;

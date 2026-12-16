@@ -127,5 +127,3 @@ export function NoAccess({ session, errorType, onRetry }) {
     </div>
   );
 }
-
-// ── APP ROOT (handles auth + feature flags when Supabase enabled) ──────────────

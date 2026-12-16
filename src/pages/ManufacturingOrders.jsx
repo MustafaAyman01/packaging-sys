@@ -27,7 +27,7 @@ const blankForm = () => ({
 
 export function ManufacturingOrders({ data, update, updateStock, toast, lang, setPage, refreshData }) {
   const [busy, setBusy] = useState(false);
-  const [orderId, setOrderId] = useState(generateId); // idempotency
+  const [orderId, setOrderId] = useState(generateId);
   const [itemId, setItemId] = useState(generateId);
   const orders = data.manufacturing_orders || [];
   const [showModal, setShowModal] = useState(false);
@@ -39,7 +39,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
   const [form, setForm] = useState(blankForm());
   const [expenseItems, setExpenseItems] = useState([emptyExpenseRow()]);
 
-  // ينفّذ العملية كـ transaction واحدة على السيرفر. يرجّع false لو لازم نكمل بالمسار المحلي.
   const runOnServer = async (fn, args, onSuccess) => {
     setBusy(true);
     try {
@@ -133,8 +132,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
         amount: +e.amount,
         toContractor: form.contractor_supplier_id ? !!e.toContractor : false,
       }));
-    // بنفصل بنود المصاريف: اللي على الجهة المصنّعة بيروحوا لفاتورة مشتريات ليها،
-    // واللي "مصروف عام" (زي الشحن) بيتسجلوا كمصروفات عادية مش مرتبطة بأي مورد
     const contractorExpenses = validExpenses.filter((e) => e.toContractor);
     const generalExpenses = validExpenses.filter((e) => !e.toContractor);
 
@@ -172,10 +169,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       created_at: today(),
     };
 
-    // لو محدد جهة مصنّعة (مورد) وفيه بنود متحسبة عليها، بننشئلها فاتورة مشتريات
-    // فعلية بالبنود دي بس، عشان تتحسب كمديونية حقيقية عليك تقدر تسددها من
-    // صفحة المدفوعات زي أي مورد عادي — بدل ما تكون رقم معلّق من غير أي تتبع.
-    // المبلغ ده هيتحسب أوتوماتيك ضمن "إجمالي المشتريات" فيقلل صافي الربح من هناك.
     if (form.contractor_supplier_id && contractorExpenses.length > 0) {
       const contractorInvoiceAmount = contractorExpenses.reduce((s, e) => s + e.amount, 0);
       const contractorInvoice = {
@@ -209,8 +202,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       newOrder.contractor_invoice_id = contractorInvoice.id;
     }
 
-    // البنود "مصروف عام" (زي الشحن) بتتسجل كمصروفات عادية مش مرتبطة بأي مورد،
-    // فتظهر في صفحة المصروفات وتتحسب ضمن إجمالي المصروفات العادي تلقائيًا
     if (generalExpenses.length > 0) {
       const newExpenseRecords = generalExpenses.map((e) => ({
         id: generateId(),
@@ -224,11 +215,8 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
     }
 
     update("manufacturing_orders", [...orders, newOrder]);
-    // خصم الخامة المستخدمة من المخزون
     updateStock(form.material_product_id, -materialQtyUsed);
-    // إضافة الكمية المنتجة لمخزون المنتج النهائي
     updateStock(form.output_product_id, outputQty);
-    // تحديث سعر تكلفة المنتج النهائي تلقائيًا بالتكلفة الجديدة المحسوبة
     update(
       "products",
       data.products.map((p) => (p.id === form.output_product_id ? { ...p, cost_price: costPerUnit } : p))
@@ -238,9 +226,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
     toast("تم حفظ أمر التصنيع، وتحديث المخزون وسعر تكلفة المنتج ✓");
   };
 
-  // بيضيف بند مصروف لأمر تصنيع محفوظ بالفعل، من غير ما يلمس المخزون خالص —
-  // بيحدّث بس إجمالي التكلفة وسعر تكلفة الوحدة، وبيوجّه البند لفاتورة المورد
-  // أو لمصروف عام حسب اختيارك
   const addExpenseToOrder = async (order) => {
     if (busy) return;
     const amount = +newExpenseAmount;
@@ -356,7 +341,6 @@ export function ManufacturingOrders({ data, update, updateStock, toast, lang, se
       "manufacturing_orders",
       orders.map((o) => (o.id === order.id ? updatedOrder : o))
     );
-    // تحديث سعر تكلفة المنتج النهائي بالتكلفة الجديدة بعد إضافة البند
     update(
       "products",
       data.products.map((p) => (p.id === order.output_product_id ? { ...p, cost_price: newCostPerUnit } : p))

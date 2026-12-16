@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
 
-// نفس تجربة اختيار المنتج (بحث حي بيفلتر وأنت بتكتب) بس للعميل أو المورد
 export function PartyPicker({ parties, value, onSelect, placeholder }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");

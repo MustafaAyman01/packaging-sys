@@ -1,10 +1,3 @@
-// حساب رصيد عميل أو مورد — نفس المنطق ده كان اتكرر في 4 أماكن مختلفة في الكود
-// (صفحة العملاء، الموردين، الدفعات، والتقارير)، فاتنقل هنا في مكان واحد بس عشان
-// أي تصحيح في المستقبل يتطبق في كل مكان مرة واحدة.
-//
-// الرصيد = (إجمالي فواتيره غير الملغاة - المدفوع منها) - أي دفعة "على الحساب"
-// مش مربوطة بفاتورة معينة (بتمثل مقدم/رصيد له).
-
 export function getPartyBalance(data, partyType, partyId) {
   if (!partyId) return 0;
   const invField = partyType === "client" ? "client_id" : "supplier_id";
@@ -18,9 +11,6 @@ export function getPartyBalance(data, partyType, partyId) {
   return invBalance - unapplied;
 }
 
-// نسخة "مجمّعة" بتحسب الدفعات غير المخصصة لكل الأطراف مرة واحدة، لتفادي إعادة
-// الفلترة على data.payments لكل عميل/مورد لوحده (مفيدة في الصفحات اللي بتلف على
-// قائمة كاملة زي التقارير وكشف المديونيات).
 export function getUnappliedMap(data, partyType) {
   const map = {};
   data.payments.forEach((p) => {

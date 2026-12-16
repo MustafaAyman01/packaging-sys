@@ -41,9 +41,7 @@ html {
 }
 
 :root {
-  /* ═══ هوية بصرية: "دفتر مصنع النسيج" — نيلي الصباغة + نحاس البكرات فوق قماش خام ═══ */
 
-  /* ── الخلفيات: قماش خام غير مبيّض، مش كريمي ولا رمادي بارد ── */
   --bg: #edeee6;
   --surface: #ffffff;
   --surface2: #f6f6f0;
@@ -52,19 +50,16 @@ html {
   --border: #dedfd2;
   --border2: #c6c7b6;
 
-  /* ── النصوص: حبر دافئ على الورق ── */
   --text: #1c1b16;
   --text2: #55564a;
   --text3: #8f8d7b;
 
-  /* ── الهوية: نيلي صباغة عميق + نحاس بكرات الخيط ── */
   --accent: #2c3663;
   --accent2: #191f3d;
   --accent-brass: #a9743e;
   --accent-brass2: #8a5f32;
   --accent-light: #f3e8d8;
 
-  /* ── الحالات: مطعّمة بنفس الطيف الدافئ بدل ألوان SaaS القياسية ── */
   --green: #3c8a63;
   --green-bg: #e9f3ec;
   --green-border: #b8d9c4;
@@ -88,7 +83,6 @@ html {
   --shadow-md: 0 4px 20px rgba(28, 27, 22, 0.12);
 }
 
-/* ── الهوية (الوضع الليلي): نفس دفتر المصنع، تحت إضاءة خافتة ── */
 [data-theme="dark"] {
   --bg: #100f1a;
   --surface: #191a28;
@@ -128,7 +122,6 @@ html {
   --shadow-md: 0 12px 36px rgba(0, 0, 0, 0.55);
 }
 
-/* ── Dark theme refinements: depth, glow tint, and a quieter active-nav treatment ── */
 [data-theme="dark"] .card {
   box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
@@ -153,7 +146,6 @@ html {
   box-shadow: 0 4px 16px rgba(201, 154, 92, 0.3);
 }
 
-/* ── Smooth theme transition on key surfaces ── */
 .card,
 .stat-card,
 .topbar,
@@ -167,7 +159,6 @@ html {
   transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* ── Theme toggle switch ── */
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -189,13 +180,11 @@ html {
   color: var(--accent-brass);
 }
 
-/* ── Layout ── */
 .app {
   display: flex;
   min-height: 100vh;
 }
 
-/* ── Sidebar ── */
 .sidebar {
   width: var(--sidebar-w);
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent2) 100%);
@@ -295,7 +284,6 @@ html {
   opacity: 1;
 }
 
-/* ── Main ── */
 .main {
   margin-right: var(--sidebar-w);
   flex: 1;
@@ -304,7 +292,6 @@ html {
   min-height: 100vh;
 }
 
-/* ── Topbar ── */
 .topbar {
   height: 64px;
   background: var(--surface);
@@ -341,13 +328,11 @@ html {
   font-weight: 600;
 }
 
-/* ── Content ── */
 .content {
   padding: 28px;
   flex: 1;
 }
 
-/* ── Buttons ── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -402,7 +387,6 @@ html {
   font-size: 12.5px;
 }
 
-/* ── Cards ── */
 .card {
   background: var(--surface);
   border-radius: var(--radius);
@@ -428,7 +412,6 @@ html {
   padding: 22px;
 }
 
-/* ── Stat cards ── */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
@@ -478,7 +461,6 @@ html {
   overflow-wrap: break-word;
   word-break: break-word;
 }
-/* الخط يصغّر تلقائيًا مع ضيق الكارت، بدل ما الرقم يتقطع أو يخرج بره حدوده */
 @container (max-width: 175px) {
   .stat-value {
     font-size: 18px;
@@ -512,7 +494,6 @@ html {
   overflow: hidden;
 }
 
-/* ── Tables ── */
 table {
   width: 100%;
   border-collapse: collapse;
@@ -542,7 +523,6 @@ tr:last-child td {
   border-bottom: none;
 }
 
-/* ── Badges ── */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -552,7 +532,6 @@ tr:last-child td {
   font-weight: 600;
 }
 
-/* ── Forms ── */
 .form-group {
   margin-bottom: 18px;
 }
@@ -605,7 +584,6 @@ textarea {
   resize: vertical;
 }
 
-/* ── Modals ── */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -676,7 +654,6 @@ textarea {
   color: var(--text);
 }
 
-/* ── Empty state ── */
 .empty-state {
   text-align: center;
   padding: 70px 20px;
@@ -692,7 +669,6 @@ textarea {
   color: var(--text3);
 }
 
-/* ── Search & filter ── */
 .search-bar {
   position: relative;
 }
@@ -719,7 +695,6 @@ textarea {
   gap: 6px;
 }
 
-/* ── Alerts ── */
 .alert {
   padding: 13px 18px;
   border-radius: var(--radius-sm);
@@ -739,7 +714,6 @@ textarea {
   color: var(--green-text);
 }
 
-/* ── الكود/المرجع: شكل "تاج" القماش المدبوس — خط مونو وحدّ متقطع كالغرزة ── */
 code {
   font-family: "IBM Plex Mono", monospace;
   font-size: 0.9em;
@@ -752,21 +726,18 @@ code {
   letter-spacing: 0.02em;
 }
 
-/* ── Divider ── */
 .divider {
   height: 0;
   border-top: 1px dashed var(--border2);
   margin: 20px 0;
 }
 
-/* ── Invoice table ── */
 .inv-table th,
 .inv-table td {
   padding: 9px 12px;
   font-size: 13px;
 }
 
-/* ── Totals box ── */
 .totals-box {
   background: var(--surface2);
   border-radius: var(--radius-sm);
@@ -789,7 +760,6 @@ code {
   margin-top: 8px;
 }
 
-/* ── Progress bar ── */
 .progress-bar {
   height: 7px;
   background: var(--surface3);
@@ -802,7 +772,6 @@ code {
   transition: width 0.4s ease;
 }
 
-/* ── Tag ── */
 .tag {
   display: inline-block;
   padding: 3px 10px;
@@ -814,7 +783,6 @@ code {
   border: 1px solid var(--border);
 }
 
-/* ── Tabs ── */
 .tabs {
   display: flex;
   gap: 4px;
@@ -843,7 +811,6 @@ code {
   background: var(--surface2);
 }
 
-/* ── Section title ── */
 .section-title {
   font-size: 12px;
   font-weight: 700;
@@ -855,7 +822,6 @@ code {
   letter-spacing: 0.05em;
 }
 
-/* ── Payment quick ── */
 .payment-quick {
   background: var(--green-bg);
   border: 1.5px solid var(--green-border);
@@ -870,7 +836,6 @@ code {
   margin-bottom: 10px;
 }
 
-/* ── Toast ── */
 .toast {
   position: fixed;
   bottom: 28px;
@@ -897,7 +862,6 @@ code {
   }
 }
 
-/* ── Mobile responsive ── */
 .menu-toggle {
   display: none;
 }
@@ -1005,8 +969,6 @@ code {
   table {
     min-width: 560px;
   }
-  /* الجداول اللي جوه مودال مباشرة (زي بنود الفاتورة) مش لفوفة في .card، فمن غيرها
-     كانت بتطلع بره حدود المودال على الموبايل والتابلت بدل ما تعمل سكرول أفقي */
   .modal-body table {
     display: block;
     overflow-x: auto;
@@ -1090,10 +1052,6 @@ code {
   color: #fff;
 }
 
-
-/* pos-number-inputs: خانات الأرقام (كمية/سعر/خصم) جوه الجداول — كانت بتاخد حشو 14px من كل جنب
-   فيفضل للرقم مساحة صغيرة جدًا على الموبايل ويتقطع. دلوقتي: حشو أقل، حد أدنى للعرض، خط أوضح،
-   والرقم في النص، وبدون أسهم الزيادة/النقصان اللي بتاكل مساحة. */
 td input[type="number"] {
   min-width: 84px;
   padding: 9px 4px;
@@ -1111,20 +1069,11 @@ td input[type="number"]::-webkit-inner-spin-button {
 @media (max-width: 880px) {
   td input[type="number"] {
     min-width: 92px;
-    font-size: 16px; /* 16px بيمنع زوم المتصفح التلقائي على الموبايل عند الكتابة */
+    font-size: 16px;
   }
 }
 
-
-/* ════════════════════════════════════════════════════════════════════════════
-   Design System v2 — طبقة التوحيد البصري (UI فقط، بدون أي تأثير على المنطق)
-   ترتيب الملف: tokens → typography/RTL → buttons → forms → cards/stat → tables →
-   badges/alerts → modals → sidebar/topbar → POS/dashboard → responsive
-   ════════════════════════════════════════════════════════════════════════════ */
-
-/* ── 1) Tokens ─────────────────────────────────────────────────────────────── */
 :root {
-  /* مسافات (مقياس 4px) */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -1133,7 +1082,6 @@ td input[type="number"]::-webkit-inner-spin-button {
   --sp-6: 24px;
   --sp-8: 32px;
 
-  /* مقياس الخطوط */
   --fs-xs: 11.5px;
   --fs-sm: 12.5px;
   --fs-base: 13.5px;
@@ -1142,39 +1090,33 @@ td input[type="number"]::-webkit-inner-spin-button {
   --fs-xl: 20px;
   --fs-2xl: 24px;
 
-  /* نصف القطر (مقياس موحّد) */
   --radius-xs: 5px;
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
   --radius-pill: 999px;
 
-  /* ظلال */
   --shadow-xs: 0 1px 2px rgba(28, 27, 22, 0.06);
   --shadow: 0 1px 3px rgba(28, 27, 22, 0.06), 0 4px 14px rgba(28, 27, 22, 0.05);
   --shadow-md: 0 6px 22px rgba(28, 27, 22, 0.12);
   --shadow-lg: 0 20px 56px rgba(28, 27, 22, 0.22);
 
-  /* حركة + تركيز */
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ring: 0 0 0 3px rgba(169, 116, 62, 0.28);
   --ring-offset: var(--surface);
 
-  /* ألوان نص بتحافظ على تباين كافي (WCAG AA) فوق خلفيات الحالات */
   --accent-text: #2c3663;
   --green-text: #1f5a3b;
   --red-text: #8f2a36;
   --blue-text: #2d4a78;
   --blue-border: #b9c6e0;
 
-  /* حالة "مرتجع": بنفسجي دافئ مميّز عن الأحمر (إلغاء/خطأ) وعن الكهرماني (تنبيه) */
   --return: #6f4fa0;
   --return-text: #563a82;
   --return-bg: #f0eaf8;
   --return-border: #d3c4ea;
   --return-hover: #e6dcf3;
 
-  /* الزر الرئيسي: نحاس أغمق شوية عشان نص أبيض بتباين ≥ 4.5 */
   --btn-primary: #94622f;
   --btn-primary-hover: #7d5226;
   --btn-primary-text: #ffffff;
@@ -1201,8 +1143,6 @@ td input[type="number"]::-webkit-inner-spin-button {
   --btn-primary-text: #1d1507;
 }
 
-/* ── 2) Typography + RTL ──────────────────────────────────────────────────────
-   الـ letter-spacing بيقطّع اتصال الحروف العربية — بنصفّره في كل العناصر النصية. */
 body {
   font-size: var(--fs-base);
   line-height: 1.6;
@@ -1229,7 +1169,7 @@ label,
 .stat-label,
 .section-title,
 .nav-group-label {
-  text-transform: none; /* الحروف العربية ملهاش uppercase، واللاتينية بتفضل بحجمها الطبيعي */
+  text-transform: none;
 }
 :focus-visible {
   outline: none;
@@ -1243,13 +1183,11 @@ label,
 ::selection {
   background: rgba(169, 116, 62, 0.28);
 }
-/* أرقام ثابتة العرض في الجداول والإجماليات (تراصّ أفضل للأعمدة المالية) */
 td,
 .totals-row,
 .stat-value {
   font-variant-numeric: tabular-nums;
 }
-/* أشرطة تمرير رفيعة ومتناسقة */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border2) transparent;
@@ -1266,7 +1204,6 @@ td,
   background: transparent;
 }
 
-/* ── 3) Buttons ────────────────────────────────────────────────────────────── */
 .btn {
   min-height: 38px;
   justify-content: center;
@@ -1348,7 +1285,6 @@ td,
   width: 100%;
 }
 
-/* ── 4) Forms ──────────────────────────────────────────────────────────────── */
 label {
   font-size: var(--fs-sm);
   color: var(--text2);
@@ -1393,12 +1329,11 @@ select {
   cursor: pointer;
 }
 
-/* ── 5) Cards + stat cards ─────────────────────────────────────────────────── */
 .card {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
-  overflow-x: auto; /* جداول عريضة تتحرك سكرول بدل ما تتقص */
+  overflow-x: auto;
 }
 .card-header {
   padding: var(--sp-4) var(--sp-5);
@@ -1420,7 +1355,7 @@ select {
 .stat-label {
   font-size: var(--fs-xs);
   letter-spacing: 0;
-  white-space: normal; /* النص بيلف لسطرين بدل ما يتقص بـ … */
+  white-space: normal;
   overflow: visible;
   text-overflow: clip;
   line-height: 1.4;
@@ -1433,7 +1368,6 @@ select {
   font-size: var(--fs-md);
 }
 
-/* ── 6) Tables ─────────────────────────────────────────────────────────────── */
 table {
   font-size: var(--fs-base);
 }
@@ -1458,7 +1392,6 @@ tr:hover td {
   flex-shrink: 0;
 }
 
-/* ── 7) Badges / tags / alerts / status colors ─────────────────────────────── */
 .badge {
   padding: 3px 10px;
   border-radius: var(--radius-pill);
@@ -1527,7 +1460,6 @@ tr:hover td {
   color: var(--amber-text);
 }
 
-/* ── 8) Modals + toast ─────────────────────────────────────────────────────── */
 .modal-overlay {
   background: rgba(14, 14, 24, 0.55);
   animation: fadeIn 0.18s var(--ease);
@@ -1591,7 +1523,6 @@ tr:hover td {
   }
 }
 
-/* ── 9) Sidebar + topbar ───────────────────────────────────────────────────── */
 .nav-item {
   position: relative;
   border-radius: var(--radius-sm);
@@ -1631,7 +1562,6 @@ tr:hover td {
   margin-inline: auto;
 }
 
-/* ── 10) كاشير (POS) + لوحة التحكم ──────────────────────────────────────────── */
 .pos-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
@@ -1674,8 +1604,6 @@ tr:hover td {
   background: var(--surface3);
 }
 
-/* ── 11) Responsive ────────────────────────────────────────────────────────── */
-/* شاشات متوسطة (لابتوب صغير / تابلت أفقي): سايدبار أضيق وحشو أقل */
 @media (max-width: 1180px) and (min-width: 881px) {
   :root {
     --sidebar-w: 206px;
@@ -1694,7 +1622,6 @@ tr:hover td {
     grid-template-columns: 1fr 1fr;
   }
 }
-/* تابلت: كاشير بعمود واحد (السلة فوق، الإجمالي تحت) */
 @media (max-width: 1024px) {
   .pos-layout {
     grid-template-columns: 1fr;
@@ -1707,7 +1634,6 @@ tr:hover td {
   body {
     font-size: 14px;
   }
-  /* 16px على الموبايل بيمنع زوم iOS التلقائي عند التركيز على الحقل */
   input,
   select,
   textarea {
@@ -1764,7 +1690,6 @@ tr:hover td {
   .pos-total-amount {
     font-size: var(--fs-xl);
   }
-  /* شبكات مضمّنة بالـ style في صفحات تانية: نفس قاعدة الانهيار لعمود واحد */
   div[style*="grid-template-columns: 1fr 1fr 1fr"],
   div[style*="grid-template-columns:1fr 1fr 1fr"] {
     grid-template-columns: 1fr !important;
@@ -1789,8 +1714,6 @@ tr:hover td {
   }
 }
 
-
-/* ── Splash screen (شاشة التحميل بعد تسجيل الدخول) ─────────────────────────── */
 .splash {
   min-height: 100vh;
   min-height: 100dvh;
@@ -1812,7 +1735,6 @@ tr:hover td {
   width: 100%;
   max-width: 320px;
 }
-/* اللوجو JPG بخلفية فاتحة: بنحطه في بطاقة بيضاء بحواف مدوّرة عشان يظهر متناسق في الوضعين */
 .splash-logo-wrap {
   width: clamp(132px, 38vw, 176px);
   aspect-ratio: 1;
@@ -1830,7 +1752,7 @@ tr:hover td {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transform: scale(1.32); /* الصورة الأصلية فيها هامش أبيض واسع — بنقرّب عشان الشعار يملأ البطاقة */
+  transform: scale(1.32);
   user-select: none;
 }
 .splash-wordmark {
@@ -1870,7 +1792,6 @@ tr:hover td {
     box-shadow: var(--shadow-lg);
   }
 }
-/* RTL: المؤشر بيتحرك من اليمين لليسار */
 @keyframes splash-bar {
   0% {
     transform: translateX(260%);
@@ -1880,16 +1801,9 @@ tr:hover td {
   }
 }
 
-
-/* ════════════════════════════════════════════════════════════════════════════
-   ثيم Pro (Executive) — خيار إضافي بجانب Light وDark
-   data-theme="pro": رمادي بارد هادئ + كحلي عميق + أزرق احترافي، كروت بحدود خفيفة.
-   متغيرات وكلاسات فقط — لا علاقة له بالحسابات أو الاستعلامات أو المزامنة.
-   ════════════════════════════════════════════════════════════════════════════ */
 [data-theme="pro"] {
   color-scheme: light;
 
-  /* أسطح محايدة باردة */
   --bg: #f2f4f8;
   --surface: #ffffff;
   --surface2: #f7f9fc;
@@ -1898,12 +1812,10 @@ tr:hover td {
   --border: #e0e5ee;
   --border2: #c9d1de;
 
-  /* نصوص: تباين عالي */
   --text: #0f1a2b;
   --text2: #44526a;
   --text3: #5d6a80;
 
-  /* الهوية: كحلي عميق (سايدبار) + أزرق تنفيذي (تفاعل) */
   --accent: #14233b;
   --accent2: #0b1626;
   --accent-text: #14233b;
@@ -1915,7 +1827,6 @@ tr:hover td {
   --btn-primary-text: #ffffff;
   --ring: 0 0 0 3px rgba(44, 95, 209, 0.28);
 
-  /* حالات متناسقة بتباين واضح */
   --green: #178a4f;
   --green-bg: #e7f6ee;
   --green-border: #b4e0c7;
@@ -1935,7 +1846,6 @@ tr:hover td {
   --blue-text: #1f3f95;
   --blue-border: #b8c9ef;
 
-  /* شكل أدق: زوايا أصغر وظلال خفيفة (الاعتماد على الحدود مش الظل) */
   --radius-xs: 4px;
   --radius-sm: 7px;
   --radius: 10px;
@@ -1946,7 +1856,6 @@ tr:hover td {
   --shadow-lg: 0 18px 48px rgba(15, 26, 43, 0.2);
 }
 
-/* أرقام ومبالغ: عرض ثابت + أرقام مصطفّة (tabular-nums) في كل مكان فيه رقم */
 [data-theme="pro"] td,
 [data-theme="pro"] th,
 [data-theme="pro"] .totals-row,
@@ -1962,7 +1871,6 @@ tr:hover td {
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* كروت: حدود واضحة خفيفة وظل شبه معدوم */
 [data-theme="pro"] .card,
 [data-theme="pro"] .stat-card {
   border: 1px solid var(--border);
@@ -1984,7 +1892,6 @@ tr:hover td {
   color: var(--text);
 }
 
-/* جداول: ترويسة هادية بخلفية فاتحة وخطوط فاصلة رفيعة */
 [data-theme="pro"] th {
   background: var(--surface2);
   color: var(--text2);
@@ -2001,7 +1908,6 @@ tr:hover td {
   background: var(--surface-hover);
 }
 
-/* حقول وأزرار */
 [data-theme="pro"] input,
 [data-theme="pro"] select,
 [data-theme="pro"] textarea {
@@ -2038,7 +1944,6 @@ tr:hover td {
   background: rgba(44, 95, 209, 0.25);
 }
 
-/* سايدبار كحلي مسطّح + عنصر نشط أزرق */
 [data-theme="pro"] .sidebar {
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent2) 100%);
   box-shadow: -1px 0 0 rgba(255, 255, 255, 0.04) inset;
@@ -2056,7 +1961,6 @@ tr:hover td {
   background: rgba(255, 255, 255, 0.08);
 }
 
-/* شريط علوي أبيض نظيف */
 [data-theme="pro"] .topbar {
   background: var(--surface);
   backdrop-filter: none;
@@ -2065,7 +1969,6 @@ tr:hover td {
   border-bottom: 1px solid var(--border);
 }
 
-/* تبويبات ومودال وتنبيهات */
 [data-theme="pro"] .tab.active {
   color: var(--accent-brass2);
   border-bottom-color: var(--accent-brass);
@@ -2088,7 +1991,6 @@ tr:hover td {
   background-color: var(--accent-brass);
 }
 
-/* كاشير + شاشة التحميل داخل الثيم */
 [data-theme="pro"] .pos-total-box {
   background: var(--accent-light);
   border-color: var(--blue-border);
@@ -2099,7 +2001,6 @@ tr:hover td {
     var(--bg);
 }
 
-/* زر اختيار ثيم Pro في الشريط العلوي */
 .theme-toggle-pro {
   font-family: "IBM Plex Mono", monospace;
   font-size: 11px;
@@ -2116,10 +2017,6 @@ tr:hover td {
   color: #fff;
 }
 
-/* ════════════════════════════════════════════════════════════════════════════
-   POS polish — ترتيب بصري + تجاوب (CSS فقط، بمتغيرات الثيمات الحالية light/dark/pro)
-   خصائص منطقية (inline-start/end) عشان RTL يشتغل صح.
-   ════════════════════════════════════════════════════════════════════════════ */
 .pos-header {
   display: flex;
   align-items: center;
@@ -2152,7 +2049,6 @@ tr:hover td {
   white-space: nowrap;
 }
 
-/* 1) بحث/اختيار: لوحة واحدة واضحة فوق السلة */
 .pos-search-panel {
   background: var(--surface2);
   border: 1px solid var(--border);
@@ -2180,7 +2076,6 @@ tr:hover td {
   margin: 0;
 }
 
-/* 2) السلة */
 .pos-cart-title {
   display: flex;
   align-items: center;
@@ -2213,7 +2108,6 @@ tr:hover td {
   white-space: nowrap;
 }
 
-/* 3) الإجمالي + زر الإتمام: أهم عنصر في الشاشة */
 .pos-summary-card .card-title {
   font-size: var(--fs-md);
 }
@@ -2253,7 +2147,6 @@ tr:hover td {
   outline: none;
 }
 
-/* مودال الدفع */
 .pos-pay-total {
   border: 1.5px solid var(--border2);
 }
@@ -2290,7 +2183,6 @@ tr:hover td {
   font-weight: 700;
 }
 
-/* تابلت/موبايل: ملخص الدفع شريط ثابت أسفل الشاشة بحيث زر الإتمام ما يختفيش */
 @media (max-width: 1024px) {
   .pos-layout {
     padding-bottom: 0;
@@ -2310,7 +2202,6 @@ tr:hover td {
   }
 }
 
-/* موبايل: صفوف السلة تتحول لكروت بدل جدول عرضه 560px (مفيش سكرول أفقي ولا أزرار مخفية) */
 @media (max-width: 640px) {
   .pos-layout .pos-cart-card {
     overflow-x: visible;
@@ -2411,14 +2302,12 @@ tr:hover td {
   .pos-pay-btn {
     min-height: 54px;
   }
-  /* مودال المرتجع: جدول البنود يسكرول جوه المودال بس */
   .pos-modal .modal-footer .btn,
   .modal-footer .btn {
     flex: 1 1 100%;
   }
 }
 
-/* شاشات ضيقة جدًا */
 @media (max-width: 360px) {
   .pos-total-amount {
     font-size: 22px;
@@ -2434,7 +2323,6 @@ tr:hover td {
   }
 }
 
-/* ثيمات: تباين الأرقام والأزرار الأساسية */
 [data-theme="dark"] .pos-search-panel,
 [data-theme="dark"] .pos-cart-table .pos-cart-row {
   background: var(--surface2);
@@ -2470,10 +2358,6 @@ tr:hover td {
   }
 }
 
-/* ════════════════════════════════════════════════════════════════════════════
-   شاشة الدخول (Login) بهوية Unifra — متسقة مع الـ Splash والثيمات (light/dark/pro)
-   خصائص منطقية عشان RTL، وتصميم موبايل أولًا ثم لوحتين على الديسكتوب.
-   ════════════════════════════════════════════════════════════════════════════ */
 .login-page {
   min-height: 100vh;
   min-height: 100dvh;
@@ -2520,7 +2404,7 @@ tr:hover td {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transform: scale(1.32); /* نفس معالجة الـ Splash: الصورة الأصلية فيها هامش أبيض واسع */
+  transform: scale(1.32);
   user-select: none;
 }
 .login-wordmark {
@@ -2553,7 +2437,6 @@ tr:hover td {
   font-size: var(--fs-base);
   color: var(--text2);
 }
-/* البريد وكلمة المرور بيتكتبوا LTR لكن بيبدأوا من جهة البداية (يمين في RTL) */
 .login-input-ltr {
   direction: ltr;
   text-align: start;
@@ -2601,7 +2484,6 @@ tr:hover td {
   font-size: var(--fs-xs);
   color: var(--text3);
 }
-/* ديسكتوب/تابلت عريض: لوحة الهوية بجانب نموذج الدخول */
 @media (min-width: 820px) {
   .login-shell {
     max-width: 860px;
@@ -2647,9 +2529,6 @@ tr:hover td {
     var(--bg);
 }
 
-/* ════════════════════════════════════════════════════════════════════════════
-   الحالات الفاضية الموحّدة + التنبيهات + الـ Toast + المودالات (تحسينات CSS)
-   ════════════════════════════════════════════════════════════════════════════ */
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -2691,7 +2570,6 @@ tr:hover td {
   border-color: var(--border2);
 }
 
-/* تنبيهات: أيقونة نوع الرسالة + تباين واضح، والنص يلتف بدون ما يخرج برّه */
 .alert {
   display: flow-root;
   overflow-wrap: anywhere;
@@ -2711,7 +2589,6 @@ tr:hover td {
   border-inline-start-color: var(--blue);
 }
 
-/* Toast: لون ونوع لكل حالة (نجاح/تحذير-خطأ/معلومة) */
 .toast {
   display: flex;
   align-items: flex-start;
@@ -2763,7 +2640,6 @@ tr:hover td {
   }
 }
 
-/* مودالات/نوافذ التأكيد: عنوان واضح وأزرار أساسية بارزة وكاملة العرض على الموبايل */
 .modal-title {
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -2782,7 +2658,6 @@ tr:hover td {
   outline: none;
 }
 
-/* ── نافذة اختيار مقاس الطباعة (A4 / إيصال) — متناسقة مع الثيمات + RTL ── */
 .print-size-modal {
   max-width: 460px;
 }
@@ -2839,7 +2714,6 @@ tr:hover td {
   line-height: 1.5;
 }
 
-/* طباعة صفحة التطبيق نفسها (لو اتطبعت): نخفي نافذة الاختيار ومعها عناصر الواجهة */
 @media print {
   .print-size-modal,
   .toast {
@@ -2847,15 +2721,6 @@ tr:hover td {
   }
 }
 
-
-/* ════════════════════════════════════════════════════════════════════════════
-   ERP Pro — تخطيط (Layout) إضافي قابل للتبديل من الشريط العلوي (زر "ERP Pro")
-   كل القواعد تحت html[data-layout="erp"] فقط: لما التخطيط مش مفعّل مفيش أي تأثير.
-   بيشتغل فوق الثيمات الحالية (light / dark / pro) ومحفوظ في localStorage بمفتاح "layout".
-   CSS + عناصر عرض بس — بدون أي تغيير في الحسابات أو المزامنة أو feature_flags أو RLS.
-   ════════════════════════════════════════════════════════════════════════════ */
-
-/* ── 1) هوية هادئة: أسطح محايدة + أزرق تنفيذي (في الوضع الغامق بنحافظ على ألوانه) ── */
 html[data-layout="erp"] {
   --sidebar-w: 232px;
   --erp-side: #0f172a;
@@ -2898,7 +2763,6 @@ html[data-layout="erp"]:not([data-theme="dark"]) {
   --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.1);
 }
 
-/* أرقام مصطفّة (tabular-nums) في كل مكان فيه مبلغ أو كمية */
 html[data-layout="erp"] td,
 html[data-layout="erp"] th,
 html[data-layout="erp"] .totals-row,
@@ -2911,7 +2775,6 @@ html[data-layout="erp"] input[type="number"] {
   font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
-/* ── 2) القائمة الجانبية: مسطّحة، مجموعات واضحة، عنصر نشط بشريط جانبي ── */
 html[data-layout="erp"] .sidebar {
   background: var(--erp-side);
   box-shadow: none;
@@ -2976,7 +2839,6 @@ html[data-layout="erp"] .erp-quick-btn:focus-visible {
   outline-offset: -2px;
 }
 
-/* إجراءات يومية سريعة أعلى القائمة */
 html[data-layout="erp"] .erp-quick {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
@@ -3013,7 +2875,6 @@ html[data-layout="erp"] .erp-quick-primary:hover {
   background: #2563eb;
 }
 
-/* ── 3) الشريط العلوي: انتقال سريع + أدوات، بدون زحمة ── */
 html[data-layout="erp"] .topbar {
   height: var(--erp-topbar-h);
   padding: 0 24px;
@@ -3051,7 +2912,6 @@ html[data-layout="erp"] .erp-toggle[aria-pressed="true"] {
 html[data-layout="erp"] .erp-toggle[aria-pressed="true"]:hover {
   background: var(--accent-brass2);
 }
-/* زر ERP Pro متاح دايماً (حتى في التخطيط العادي) عشان التبديل بكليك واحد */
 .erp-toggle {
   font-family: "IBM Plex Mono", monospace;
   font-size: 11px;
@@ -3066,12 +2926,10 @@ html[data-layout="erp"] .erp-toggle[aria-pressed="true"]:hover {
   color: #fff;
 }
 
-/* عنوان الشريط العلوي: بيظهر على الموبايل بس (على الديسكتوب العنوان في رأس الصفحة) */
 .erp-topbar-title {
   display: none;
 }
 
-/* مربع الانتقال السريع */
 .erp-jump {
   position: relative;
   width: min(420px, 100%);
@@ -3156,7 +3014,6 @@ html[data-theme="dark"] .erp-jump-item.active {
   color: var(--text3);
 }
 
-/* ── 4) رأس الصفحة الموحّد + المحتوى ── */
 html[data-layout="erp"] .content {
   padding: 20px 24px 32px;
 }
@@ -3185,7 +3042,6 @@ html[data-layout="erp"] .content {
   font-size: 18px;
 }
 
-/* ── 5) صفحات القوائم: شريط أدوات مدمج (بحث + فلاتر + إجراء رئيسي) وجدول مريح ── */
 html[data-layout="erp"] .content > div > .filter-row:first-child,
 html[data-layout="erp"] .content > div > div:not(.card):not(.alert) > .filter-row:first-child {
   background: var(--surface);
@@ -3234,7 +3090,6 @@ html[data-layout="erp"] tbody tr:hover td {
 html[data-theme="dark"][data-layout="erp"] tbody tr:hover td {
   background: var(--surface-hover);
 }
-/* حالات واضحة: نقطة لونية قبل نص الحالة */
 html[data-layout="erp"] .badge {
   border-radius: 6px;
   padding: 3px 9px;
@@ -3252,7 +3107,6 @@ html[data-layout="erp"] .badge::before {
 html[data-layout="erp"] .tag {
   border-radius: 6px;
 }
-/* أزرار الصف: هادية لحد ما المستخدم يحتاجها (الحذف بيفضل واضح) */
 html[data-layout="erp"] td .table-actions .btn-secondary {
   background: transparent;
   border-color: transparent;
@@ -3286,7 +3140,6 @@ html[data-layout="erp"] .tabs {
   border-bottom: 1px solid var(--border);
 }
 
-/* ── 6) لوحة التحكم: مؤشرات الأداء أولاً → تنبيهات → أحدث العمليات → أدوات ثانوية ── */
 html[data-layout="erp"] .dash-root {
   display: flex;
   flex-direction: column;
@@ -3352,7 +3205,6 @@ html[data-layout="erp"] .dash-root > .dash-lookup {
   }
 }
 
-/* ── 7) الكاشير: بحث/أصناف ↔ سلة/دفع، والإجمالي وزر الإتمام هما الأبرز ── */
 html[data-layout="erp"] .pos-layout {
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 16px;
@@ -3406,7 +3258,6 @@ html[data-layout="erp"] .pos-pay-btn:disabled {
   color: var(--text3);
   box-shadow: none;
 }
-/* نافذة الدفع: الإجمالي / الباقي / المتبقي بحجم مقروء من بعيد + إتمام البيع بارز */
 html[data-layout="erp"] .pos-pay-total .pos-total-amount {
   font-size: 28px;
 }
@@ -3445,7 +3296,6 @@ html[data-layout="erp"] .pos-modal .modal-footer .btn-primary {
   }
 }
 
-/* ── 8) تجاوب: تابلت وموبايل ── */
 @media (max-width: 1180px) and (min-width: 881px) {
   html[data-layout="erp"] {
     --sidebar-w: 216px;
@@ -3464,7 +3314,6 @@ html[data-layout="erp"] .pos-modal .modal-footer .btn-primary {
   html[data-layout="erp"] .topbar {
     padding: 0 14px;
   }
-  /* الموبايل: عنوان الصفحة في الشريط العلوي زي الأصلي، والتنقل من القائمة الجانبية */
   html[data-layout="erp"] .erp-topbar-title {
     display: block;
   }
@@ -3488,7 +3337,6 @@ html[data-layout="erp"] .pos-modal .modal-footer .btn-primary {
   }
 }
 
-/* ── 9) الطباعة: عناصر ERP مش بتظهر في الورق ── */
 @media print {
   .erp-page-head,
   .erp-quick,
@@ -3497,8 +3345,6 @@ html[data-layout="erp"] .pos-modal .modal-footer .btn-primary {
   }
 }
 
-/* ── كروت مؤشرات الأداء (Dashboard): قلب خفيف بالضغط ─────────────────────────
-   عرض فقط. الوجهان فوق بعض في نفس الخلية، وكل وجه بيلف لوحده (من غير blur ولا فلاتر). */
 html .stat-card.kpi-card {
   display: grid;
   padding: 0;
@@ -3627,7 +3473,6 @@ html .stat-card.kpi-card {
   }
 }
 
-/* POS: إشعار إضافة صنف (فوق، ومش بيمنع أي ضغط) + تمييز آخر سطر */
 .pos-add-notice {
   position: fixed;
   top: calc(12px + env(safe-area-inset-top, 0px));
@@ -3656,15 +3501,12 @@ html .stat-card.kpi-card {
   }
 }
 
-/* ── ERP Pro: مراجعة تناسق وتباين (عرض فقط، بدون blur ولا transition: all) ── */
-/* الداكن: --text3 الأصلي (#6b6b82) تباينه ~3.4:1 فوق الكروت، نرفعه لقراءة أوضح */
 html[data-layout="erp"][data-theme="dark"] {
   --text3: #9a9bb3;
   --text2: #b6b7c8;
   --border2: #44465f;
   --erp-side-muted: rgba(148, 163, 184, 0.85);
 }
-/* زر الدفع/الإتمام: أبيض فوق أخضر الداكن الفاتح كان تباينه ضعيف */
 html[data-layout="erp"][data-theme="dark"] .pos-pay-btn,
 html[data-layout="erp"][data-theme="dark"] .pos-modal .modal-footer .btn-primary {
   background: #23774d;
@@ -3676,7 +3518,6 @@ html[data-layout="erp"][data-theme="dark"] .pos-pay-btn:hover:not(:disabled) {
 html[data-layout="erp"] .pos-pay-btn:disabled {
   opacity: 0.8;
 }
-/* الثيم الفاتح: نصوص الحالة الثانوية وفلاتر الشريط */
 html[data-layout="erp"]:not([data-theme="dark"]) .erp-jump-kbd {
   color: var(--text2);
 }
@@ -3690,7 +3531,6 @@ html[data-layout="erp"][data-theme="dark"] tbody tr:hover td {
   background: var(--surface-hover);
 }
 
-/* الشريط العلوي: عنوان ينقطع بنقاط بدل ما يزق الأزرار، والأزرار ما تتكسرش */
 html[data-layout="erp"] .topbar {
   gap: 12px;
 }
@@ -3705,7 +3545,6 @@ html[data-layout="erp"] .topbar-actions > * {
   flex-shrink: 0;
 }
 
-/* الكروت والجداول: تمرير أفقي داخل الكارت فقط، ومنع تمدد الصفحة */
 html[data-layout="erp"] .content {
   min-width: 0;
   max-width: 100%;
@@ -3732,7 +3571,6 @@ html[data-layout="erp"] td .table-actions {
   flex-wrap: wrap;
 }
 
-/* المودالات: نفس لغة ERP (حواف 12px، هوامش أهدأ، حد أقصى للارتفاع بالـ dvh) */
 html[data-layout="erp"] .modal {
   border-radius: 12px;
   max-height: 90vh;

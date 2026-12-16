@@ -1,11 +1,10 @@
-// المصروفات العامة المسجلة لأمر تصنيع: بالربط المباشر، ثم بمطابقة دقيقة للمصروفات القديمة.
 export function findOrderExpenses(order, expenses, orders) {
   const ids = new Set();
   expenses.forEach((e) => {
     if (e.manufacturing_order_id === order.id) ids.add(e.id);
   });
   const sharedNumber = (orders || []).some((o) => o.id !== order.id && o.order_number === order.order_number);
-  if (sharedNumber) return ids; // لا يمكن تحديد صاحب المصروف القديم بأمان
+  if (sharedNumber) return ids;
   (order.expense_items || [])
     .filter((it) => !it.toContractor)
     .forEach((it) => {

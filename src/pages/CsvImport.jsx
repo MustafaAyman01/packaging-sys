@@ -10,7 +10,7 @@ export function CsvImport({ data, update, toast, lang }) {
   const [headers, setHeaders] = useState([]);
   const [mapping, setMapping] = useState({});
   const [fileName, setFileName] = useState("");
-  const [step, setStep] = useState(1); // 1: upload, 2: map, 3: preview/result
+  const [step, setStep] = useState(1);
   const [result, setResult] = useState(null);
   const config = IMPORT_TARGETS[target];
   const reset = () => {
@@ -36,7 +36,6 @@ export function CsvImport({ data, update, toast, lang }) {
         }
         setHeaders(res.meta.fields || []);
         setRows(res.data);
-        // auto-guess mapping by matching header names loosely
         const guess = {};
         config.fields.forEach((f) => {
           const match = (res.meta.fields || []).find((h) => {

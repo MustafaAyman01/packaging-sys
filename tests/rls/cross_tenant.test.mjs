@@ -1,40 +1,11 @@
-// ============================================================
-// Cross-tenant RLS isolation tests
-// ============================================================
-// Verifies that a user from Org A cannot read, insert-as, update, or delete
-// data belonging to Org B, using two REAL authenticated sessions through the
-// public anon key + PostgREST — the same path any real client goes through.
-// (Running raw SQL as the `postgres` superuser in the SQL Editor does NOT
-// test this correctly, because that role bypasses RLS entirely.)
-//
-// SAFE BY DESIGN:
-//   - Never touches pre-existing business data.
-//   - The only rows it writes are throwaway fixtures it creates itself
-//     (name-prefixed "RLS-TEST-...") and attempts to clean up afterward.
-//   - Only needs the public anon key — no service_role key required.
-//
-// PREREQUISITE (you must set this up once, ideally on a disposable/test
-// Supabase project, not production):
-//   - Two Supabase Auth users that already exist and can log in.
-//   - Each one's `profiles.org_id` pointing to a DIFFERENT organization.
-//   - Fill in the four values below.
-//
-// USAGE:
-//   npm install @supabase/supabase-js   (if not already installed)
-//   node tests/rls/cross_tenant.test.mjs
-//
-// Exit code 0 = all checks passed. Exit code 1 = at least one isolation
-// failure was found (read the 🔴 lines above the summary for detail).
 
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://xxxxxxxx.supabase.co";
-const SUPABASE_ANON_KEY = "PASTE_YOUR_ANON_KEY_HERE"; // public/anon key only — never the service_role key
+const SUPABASE_ANON_KEY = "PASTE_YOUR_ANON_KEY_HERE";
 const ORG_A = { email: "org-a-test-user@example.com", password: "PASTE_PASSWORD" };
 const ORG_B = { email: "org-b-test-user@example.com", password: "PASTE_PASSWORD" };
 
-// Tables checked for cross-tenant SELECT leaks. Extend this list if new
-// org_id-scoped tables are added later.
 const TABLES = [
   "products",
   "clients",
@@ -147,7 +118,6 @@ async function main() {
       console.log("  🔴 FAIL UPDATE: Org A's update call reported success against Org B's row!");
       failures++;
     }
-    // Confirm from Org B's own session, not just Org A's response.
     const { data: verify } = await b.sb.from("categories").select("name").eq("id", fixture.id).single();
     if (verify && verify.name !== fixture.name) {
       console.log("  🔴 CONFIRMED via Org B's own session: the row WAS altered by Org A");
@@ -162,7 +132,6 @@ async function main() {
       console.log("  ✅ PASS DELETE: Org A cannot delete Org B's row");
     }
 
-    // Cleanup regardless of outcome above.
     await b.sb.from("categories").delete().eq("id", fixture.id);
   }
 

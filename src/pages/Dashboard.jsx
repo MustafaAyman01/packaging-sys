@@ -7,16 +7,12 @@ import { getWalkInClientIds, isWalkInInvoice } from "../utils/walkIn";
 import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
 
-// كارت مؤشر أداء بوجهين: الافتراضي مقلوب (عنوان + "اضغط لإظهار الرقم")،
-// بالضغط (أو Enter/Space) يقلب ويظهر الرقم والتفاصيل ثواني ثم يرجع لوحده.
-// تنسيقه في global.css تحت .kpi-card. عرض فقط بدون أي منطق بيانات.
 const KPI_REVEAL_MS = 5000;
 
 function KpiCard({ stat: s, lang }) {
   const [revealed, setRevealed] = useState(false);
   const [paused, setPaused] = useState(false);
 
-  // رجوع تلقائي بعد ثواني؛ بيتوقف لو المستخدم واقف بالماوس/الفوكس على الكارت
   useEffect(() => {
     if (!revealed || paused) return undefined;
     const id = setTimeout(() => setRevealed(false), KPI_REVEAL_MS);
@@ -75,14 +71,12 @@ function KpiCard({ stat: s, lang }) {
 }
 
 export function Dashboard({ data, setPage, getStockQty, lang, features }) {
-  // لو شاشة التصنيع مقفولة للمنشأة (feature_flags.manufacturing = false) منعرضش اختصاراتها
   const showMfg = features?.manufacturing !== false;
   const [lookupId, setLookupId] = useState("");
 
   const salesInvs = data.invoices.filter((i) => i.type === "sale" && i.status !== "cancelled");
   const totalSales = salesInvs.reduce((s, i) => s + i.total_amount, 0);
   const totalReceived = salesInvs.reduce((s, i) => s + i.paid_amount, 0);
-  // مديونيات العملاء: بنستبعد فواتير العميل السريع النقدي (مبيعات كاش مش آجل)
   const walkInIds = getWalkInClientIds(data);
   const totalReceivable = salesInvs
     .filter((i) => !isWalkInInvoice(i, walkInIds))
@@ -98,20 +92,11 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
     .filter((e) => e.category === "رواتب")
     .reduce((s, e) => s + e.amount, 0);
 
-  // مصاريف التصنيع (مغسلة، قص، خياطة...) بتزوّد تكلفة المنتج النهائي بس محتاجة
-  // تتخصم برضو من صافي الربح فعليًا لأنها مصروف نقدي حقيقي، مش مجرد رقم تقييم مخزون.
-  // ملحوظة: بنجمع expenses_total بس مش material_cost_total، لأن تكلفة الخامة
-  // نفسها اتخصمت أصلاً مرة واحدة ضمن "إجمالي المشتريات" وقت شرائها.
-  // ولو الأمر تكاليفه اتسجلت فعلاً من خلال فاتورة مشتريات و/أو مصروفات عادية
-  // (costs_externally_recorded)، بقى المبلغ ده بيتخصم أصلاً من خلال "إجمالي
-  // المشتريات" و/أو "إجمالي المصروفات"، فمنجمعوش هنا تاني عشان منضاعفش نفس التكلفة.
   const mfgOrders = data.manufacturing_orders || [];
   const totalManufacturingCosts = mfgOrders
     .filter((o) => !o.costs_externally_recorded && !o.contractor_invoice_id)
     .reduce((s, o) => s + (o.expenses_total || 0), 0);
 
-  // بنحسب سندات القبض والصرف كمان عشان صافي الربح هنا يتفق مع نفس المعادلة
-  // المستخدمة في صفحة التقارير (كانا بيختلفوا، وده كان بيدي رقمين مختلفين لنفس الشيء)
   const profitVouchers = (data.cash_vouchers || []).filter((v) => !isReturnRefundVoucher(v));
   const totalVoucherReceipts = profitVouchers
     .filter((v) => v.type === "receipt")
@@ -132,7 +117,6 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
   const activeProducts = data.products.filter((p) => p.is_active);
   const lowStock = activeProducts.filter((p) => getStockQty(p.id) < p.min_stock_level);
 
-  // ── فواتير مستحقة قريبًا (خلال 7 أيام) أو متأخرة بالفعل ─────────────────
   const DUE_SOON_DAYS = 7;
   const todayStr = today();
   const dueSoonLimit = new Date();
@@ -167,7 +151,6 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
     .sort((a, b) => b.invoice_date.localeCompare(a.invoice_date))
     .slice(0, 6);
 
-  // أكثر المنتجات احتياجًا لإعادة الطلب (الأقل توفرًا نسبةً لحدها الأدنى) — بدل عرض كل المنتجات
   const stockOverview = [...activeProducts]
     .map((p) => ({
       ...p,
@@ -270,7 +253,6 @@ export function Dashboard({ data, setPage, getStockQty, lang, features }) {
           },
         ]
       : []),
-    // كارت المخزون المنخفض بيظهر بس لو فيه صنف واحد على الأقل وصل للحد الأدنى
     ...(lowStock.length > 0
       ? [
           {

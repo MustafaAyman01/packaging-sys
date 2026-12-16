@@ -2,7 +2,7 @@ import { useState } from "react";
 import { sb } from "../services/supabaseClient";
 
 export function RedeemInvite() {
-  const [stage, setStage] = useState("signin"); // signin -> redeem
+  const [stage, setStage] = useState("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -49,8 +49,6 @@ export function RedeemInvite() {
       setLoading(false);
       return;
     }
-    // Make sure the Supabase client actually has an active session before
-    // calling the RPC — auth.uid() inside the function depends on this.
     const { data: sessCheck } = await sb.auth.getSession();
     if (!sessCheck.session) {
       setLoading(false);
@@ -67,7 +65,7 @@ export function RedeemInvite() {
       setError("كود الدعوة غير صحيح أو مستخدم من قبل: " + error.message);
       return;
     }
-    window.location.href = window.location.pathname; // reload into the main app, invite-free
+    window.location.href = window.location.pathname;
   };
   return (
     <div

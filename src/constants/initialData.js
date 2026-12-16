@@ -1,4 +1,3 @@
-// بيانات تجريبية أولية تُستخدم فقط عند عدم وجود بيانات محفوظة (وضع localStorage بدون Supabase)
 export const INITIAL_DATA = {
   categories: [
     {

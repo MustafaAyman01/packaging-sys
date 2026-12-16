@@ -1,15 +1,7 @@
-// عناصر المرتجعات لعرضها في شاشة الفواتير — قراءة فقط: لا تغيّر أرصدة ولا مخزون ولا كشف حساب.
-//
-// مصدرين:
-// 1) data.invoice_returns (السحابة): القيمة الصافية المحفوظة، والبنود من حركات المخزون بـ reference_id.
-// 2) المرتجعات القديمة / وضع بدون Supabase: مفيش سجل مرتجع، بس حركات مخزون
-//    ملاحظتها «مرتجع فاتورة <رقم> — <تاريخ> (<صنف>)». كل (فاتورة + تاريخ) = عنصر واحد.
-
 const LEGACY_NOTE = /^(مرتجع فاتورة (.+?) — .*?) \(/;
 const day = (v) => String(v || "").slice(0, 10);
 const round2 = (n) => Math.round(n * 100) / 100;
 
-// سعر الوحدة من بند الفاتورة — بس لو كل بنود الصنف بنفس السعر (الحركة مش بتحدد أنهي بند).
 function unitPriceOf(inv, productId) {
   const prices = (inv.items || [])
     .filter((it) => it.product_id === productId && it.quantity > 0)
@@ -45,7 +37,6 @@ export function buildReturnEntries(data) {
     }
     const match = LEGACY_NOTE.exec(m.notes || "");
     const inv = match && invoiceByNumber.get(match[2]);
-    // حركة أقدم من الفاتورة تخص فاتورة محذوفة كان ليها نفس الرقم
     if (!inv || (inv.created_at && day(m.created_at) < day(inv.created_at))) return;
     if (!legacyGroups.has(match[1])) legacyGroups.set(match[1], { inv, movements: [] });
     legacyGroups.get(match[1]).movements.push(m);
@@ -76,7 +67,6 @@ export function buildReturnEntries(data) {
   });
 
   legacyGroups.forEach(({ inv, movements }, key) => {
-    // unit_cost في الحركة القديمة = سعر البند بعد خصمه؛ خصم وضريبة الفاتورة نسبتهم = الإجمالي / الفرعي
     const lines = movements.map((m) =>
       toLine(inv, productById, m, +m.unit_cost > 0 ? +m.unit_cost : unitPriceOf(inv, m.product_id))
     );
@@ -94,7 +84,6 @@ export function buildReturnEntries(data) {
     });
   });
 
-  // ترقيم مرتجعات كل فاتورة بالترتيب الزمني
   entries.sort((a, b) => a.created_at.localeCompare(b.created_at));
   const counts = new Map();
   entries.forEach((e) => {

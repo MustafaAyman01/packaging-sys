@@ -1,13 +1,7 @@
 import { fc, fd, today, round2 } from "../../utils/format";
 import { esc } from "./escape";
 
-// كشف الحساب — لازم الرصيد النهائي فيه يساوي getPartyBalance (utils/balance.js) بالظبط.
-// المرتجع بيقلل total_amount في الفاتورة نفسها ويحوّل أي زيادة مدفوعة لرد نقدي (سند) أو لرصيد دائن (دفعة "other")،
-// فلو عرضنا الفاتورة بإجماليها المعدّل + كل صفوف الدفعات كان الرصيد بيتحسب غلط (الزيادة بتتعد مرتين).
-// عشان كده الكشف بيعرض: الفاتورة بقيمتها الأصلية، المرتجع كسطر مستقل، الدفعات، وسطر "تسوية" لأي فرق بين
-// مجموع صفوف الدفعات المربوطة بالفاتورة وpaid_amount الحالي (رد نقدي أو رصيد محوّل).
 export function buildStatementEntries(party, partyType, data) {
-  // partyType: "client" -> sale invoices, "supplier" -> purchase invoices
   const invType = partyType === "client" ? "sale" : "purchase";
   const idField = partyType === "client" ? "client_id" : "supplier_id";
   const invoices = data.invoices.filter(
@@ -34,8 +28,8 @@ export function buildStatementEntries(party, partyType, data) {
       date: inv.invoice_date,
       type: "invoice",
       label: `فاتورة ${inv.invoice_number}`,
-      debit: invType === "sale" ? original : 0, // عليه (مدين) — مستحق منه
-      credit: invType === "purchase" ? original : 0, // عليه (دائن) — مستحق له
+      debit: invType === "sale" ? original : 0,
+      credit: invType === "purchase" ? original : 0,
       ref: inv,
     });
     rets.forEach((r) => {
@@ -57,7 +51,6 @@ export function buildStatementEntries(party, partyType, data) {
           .filter(Boolean)
           .sort()
           .pop() || inv.invoice_date;
-      // adj > 0: مدفوعات مسجلة أكتر من المحسوب على الفاتورة (رد نقدي أو تحويل زيادة لرصيد) → بتزوّد الرصيد المستحق
       entries.push({
         date: lastDate,
         type: "adjustment",
@@ -95,10 +88,6 @@ export function buildStatementEntries(party, partyType, data) {
   );
   let running = 0;
   entries.forEach((e) => {
-    // للعميل: الفاتورة (مدين) بتزوّد المستحق منه، والدفعة (دائن) بتقلله.
-    // للمورد: الفاتورة (دائن) بتزوّد اللي علينا ليه، والدفعة (مدين) بتقلله —
-    // يعني الاتجاه هنا عكس العميل، فلازم نعكس المعادلة عشان "الرصيد" يفضل معناه
-    // ثابت: موجب = مستحق منه/عليه، سالب = هو اللي له رصيد عندنا (دفع بزيادة).
     running += invType === "sale" ? e.debit - e.credit : e.credit - e.debit;
     e.balance = round2(running);
   });

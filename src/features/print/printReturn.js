@@ -1,7 +1,6 @@
 import { fc, fd } from "../../utils/format";
 import { esc } from "./escape";
 
-// طباعة إشعار مرتجع (A4). entry من buildReturnEntries.
 export function printReturn(entry, partyName, org) {
   const w = window.open("", "_blank", "width=800,height=900");
   if (!w) return;

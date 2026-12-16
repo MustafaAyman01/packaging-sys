@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../i18n";
 
-// قفز سريع بين الشاشات (ERP Pro): بحث بالاسم + Enter للانتقال، واختصار Ctrl/⌘ + K أو "/".
-// بيشتغل على navItems اللي وصلت له بس — يعني نفس فلترة الصلاحيات وfeature_flags بتاعة القائمة الجانبية.
 export function ErpQuickJump({ navItems, lang, onGo }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);

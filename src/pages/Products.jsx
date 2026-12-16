@@ -9,14 +9,13 @@ export function Products({ data, update, updateStock, getStockQty, toast, lang }
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
-  const [manageType, setManageType] = useState(null); // "category" | "unit" | null
+  const [manageType, setManageType] = useState(null);
   const [adjForm, setAdjForm] = useState({
     reason: "waste",
     quantity: "",
     unit_cost: "",
     notes: "",
   });
-  // آخر سعر تكلفة اتسجل فعليًا لهذا المنتج من فواتير الشراء (مش سعر التكلفة الثابت في بطاقة المنتج)
   const getLastPurchaseCost = (productId) => {
     const rows = data.invoices
       .filter((i) => i.type === "purchase" && i.status !== "cancelled")

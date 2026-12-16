@@ -7,7 +7,7 @@ export function Login({ onLogin }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false); // عرض فقط: إظهار/إخفاء كلمة المرور
+  const [showPassword, setShowPassword] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
 
   const handleSignIn = async () => {

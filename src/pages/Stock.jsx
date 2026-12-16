@@ -9,8 +9,6 @@ import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 export function Stock({ data, update, getStockQty, updateStock, toast, org, lang, refreshData, viewOnly }) {
   const [showModal, setShowModal] = useState(false);
   const [tabState, setTab] = useState("movements");
-  // في وضع "مشاهدة فقط" المستخدم بيشوف تاب "مستوى المخزون" (كميات بس) —
-  // حركات المخزون والجرد مخفيين لأنهم بيعرضوا تكلفة الوحدة وقيمة الفرق
   const tab = viewOnly ? "levels" : tabState;
   const [counts, setCounts] = useState({});
   const [stocktakeSearch, setStocktakeSearch] = useState("");
@@ -37,8 +35,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     }
     const currentQty = getStockQty(form.product_id);
     const isAdjustment = form.movement_type === "adjustment_in" || form.movement_type === "adjustment_out";
-    // التسوية بتتسجل في قاعدة البيانات بنوع in/out فعلي (عشان قيد قاعدة البيانات)
-    // وبنميّزها عن الوارد/الصادر العادي عن طريق reference_type
     const actualMovementType = isAdjustment
       ? form.movement_type === "adjustment_in"
         ? "in"
@@ -77,8 +73,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     });
     toast("تم تسجيل حركة المخزون ✓");
   };
-  // النوع الفعلي للحركة اللي بنعرضه كشارة/بنفلتر بيه: نفس منطق شارة الجدول —
-  // بنفضّل reference_type لو كانت هالك/زيادة/تسوية، وإلا بناخد movement_type
   const movementCategory = (m) =>
     m.reference_type === "waste" || m.reference_type === "surplus" || m.reference_type === "adjustment"
       ? m.reference_type
@@ -141,7 +135,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
     const sessionLabel = `جرد ${fd(today())}`;
 
     if (SUPABASE_ENABLED && sb) {
-      // الجرد على السيرفر: بيتطبّق فقط لو الرصيد الحقيقي لسه زي ما شفته، ولو اتغيّر (بيع مثلاً) بيتجاهل الصنف ويقولك
       setApplying(true);
       try {
         const { data: res, error } = await sb.rpc("apply_stocktake", {
@@ -160,10 +153,8 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
         } else {
           toast(`تم تطبيق تسوية الجرد على ${res.applied} صنف ✓`);
         }
-        // نفضّي الأصناف اللي اتطبّقت، ونسيب اللي فيها تعارض عشان تراجعها
         const conflictIds = new Set(conflicts.map((c) => c.product_id));
         setCounts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => conflictIds.has(id))));
-        // تحديث تدريجي: أرصدة الأصناف المجرودة + حركات التسوية الجديدة بس
         refreshData &&
           refreshData({
             stockProductIds: toApply.map((r) => r.id),
@@ -177,7 +168,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
       return;
     }
 
-    // وضع Offline: نفس السلوك القديم
     const newMovements = toApply.map((r) => ({
       id: generateId(),
       product_id: r.id,
@@ -581,8 +571,6 @@ export function Stock({ data, update, getStockQty, updateStock, toast, org, lang
                               label: "➕ زيادة",
                             },
                           };
-                          // هالك/زيادة بتتسجل بنوع in/out أصلي (عشان قيد قاعدة البيانات)
-                          // لكن بنميّزها هنا عن طريق reference_type
                           const c = map[movementCategory(m)] || map.in;
                           return (
                             <span

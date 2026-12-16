@@ -40,7 +40,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const draft = draftRef.current;
   const [cart, setCart] = useState(() => withLineIds(draft?.cart));
   const [soundMuted, setSoundMuted] = useState(readMuted);
-  const [addNotice, setAddNotice] = useState(null); // { key, name, lineId? }
+  const [addNotice, setAddNotice] = useState(null);
   const [barcodeValue, setBarcodeValue] = useState("");
   const barcodeRef = useRef(null);
 
@@ -89,7 +89,6 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     if (!soundMuted) playScanSound();
   };
 
-  // الإشعار بيتجدد مع كل إضافة وبيختفي لوحده
   useEffect(() => {
     if (!addNotice) return;
     const t = setTimeout(() => setAddNotice(null), 1400);
@@ -154,14 +153,11 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
   const [pendingInvoiceId, setPendingInvoiceId] = useState(null);
   const [receipt, setReceipt] = useState(null);
 
-  // حفظ مسودة السلة تلقائيًا على الجهاز عشان ترجع زي ما كانت لو الصفحة اتقفلت
   useEffect(() => {
     try {
       if (cart.length === 0) localStorage.removeItem(draftKey);
       else localStorage.setItem(draftKey, JSON.stringify({ cart, clientId, paidAmount, payMethod }));
-    } catch {
-      /* التخزين المحلي مش متاح */
-    }
+    } catch {}
   }, [cart, clientId, paidAmount, payMethod, draftKey]);
 
   useEffect(() => {
@@ -211,7 +207,6 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
     }
     const paid = +paidAmount || 0;
     const paidToRecord = Math.min(paid, cartTotal);
-    // «عميل نقدي» لازم يدفع بالكامل: الدين عليه مش بيظهر في المديونيات ومش ممكن تحصيله منها
     if (
       isWalkInCreditSale({
         type: "sale",
@@ -223,7 +218,7 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       toast("⚠️ العميل النقدي لازم يدفع بالكامل — اختار عميل مسجّل لو البيع آجل أو جزئي");
       return;
     }
-    const saleStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString(); // هامش 2 دقيقة لفرق الساعات
+    const saleStartedAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     setSaleBusy(true);
     try {
       const { data: result, error } = await sb.rpc("create_invoice_with_effects", {
@@ -259,7 +254,6 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
       setShowPay(false);
       setCart([]);
       toast(result.status === "already_applied" ? "تم رصد هذه العملية مسبقًا ✓" : "تمت عملية البيع ✓");
-      // تحديث تدريجي: الفاتورة دي + بنودها + دفعاتها + أرصدة أصناف السلة + حركات المخزون الجديدة فقط
       refreshData &&
         refreshData({
           invoiceIds: [pendingInvoiceId],
@@ -713,7 +707,6 @@ export function POS({ org, profile, data, update, toast, myRole, refreshData, se
                           updateCartLine(l.line_id, { qtyText: raw, quantity: n > 0 ? n : 0 });
                         }}
                         onBlur={() => {
-                          // الخانة الفاضية تفضل فاضية (والـ placeholder يعرض المتاح)، والقيمة العشرية تتحفظ زي ما هي
                           setCart((prev) =>
                             prev.map((x) => {
                               if (x.line_id !== l.line_id) return x;

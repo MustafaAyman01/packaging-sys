@@ -15,7 +15,6 @@ export function HR({ data, update, toast, org, lang }) {
   const [penForm, setPenForm] = useState({});
   const [printMonth, setPrintMonth] = useState(new Date().toISOString().slice(0, 7));
 
-  // Employees CRUD
   const openNewEmp = () => {
     setEditing(null);
     setForm({
@@ -82,13 +81,10 @@ export function HR({ data, update, toast, org, lang }) {
   };
   const activeEmps = data.employees.filter((e) => e.is_active);
   const totalSalaries = activeEmps.reduce((s, e) => s + e.salary, 0);
-  // سعر اليوم وسعر ساعة الأوفرتايم — يُحسبان تلقائيًا من الراتب الأساسي إلا إذا كان
-  // للموظف قيمة مخصصة (override) محفوظة في بياناته
   const getDailyRate = (emp) => emp?.daily_rate || (emp?.salary ? emp.salary / 30 : 0);
   const getOvertimeHourlyRate = (emp) =>
     emp?.overtime_hourly_rate || (emp?.salary ? (emp.salary / 30 / 8) * 1.5 : 0);
 
-  // Salary payments
   const openPaySalary = (emp, presetMonth) => {
     const month = presetMonth || new Date().toISOString().slice(0, 7);
     const summary = getMonthlyAttendanceSummary(emp.id, month);
@@ -178,7 +174,6 @@ export function HR({ data, update, toast, org, lang }) {
         advance_deduction: advanceDeduction,
         advance_deduction_breakdown: deductionBreakdown,
         amount: baseSalary,
-        // محفوظة للتوافق مع السجلات القديمة التي تعتمد على amount
         net_amount: netAmount,
         method: paymentMethod,
         expense_id: expId,
@@ -238,11 +233,9 @@ export function HR({ data, update, toast, org, lang }) {
     toast("تم الحذف");
   };
 
-  // Attendance
   const attForDate = data.attendance.filter((a) => a.date === attDate);
   const setAttendance = (empId, status) => {
     const existing = data.attendance.find((a) => a.employee_id === empId && a.date === attDate);
-    // تحديد تلقائي منطقي لنوع الخصم حسب الحالة المختارة (قابل للتعديل اليدوي بعدها)
     const defaultDeduction = status === "absent" ? "full" : status === "late" ? "quarter" : "none";
     if (existing)
       update(
@@ -315,8 +308,6 @@ export function HR({ data, update, toast, org, lang }) {
     half: 0.5,
     full: 1,
   };
-  // حساب ملخص الحضور/الغياب + الخصومات والأوفرتايم لموظف معين في شهر معين
-  // هذا الملخص هو ما يُستخدم تلقائيًا عند صرف الراتب لتقليل التدخل اليدوي
   const getMonthlyAttendanceSummary = (empId, periodMonth) => {
     if (!empId || !periodMonth) return null;
     const emp = data.employees.find((e) => e.id === empId);
@@ -351,7 +342,6 @@ export function HR({ data, update, toast, org, lang }) {
       penaltiesAmount,
     };
   };
-  // جزاءات الموظف (مستقلة عن الحضور — قد تكون لمخالفة تأديبية وليس غيابًا)
   const getMonthlyPenalties = (empId, periodMonth) => {
     if (!empId || !periodMonth) return [];
     return (data.penalties || []).filter(
@@ -393,7 +383,6 @@ export function HR({ data, update, toast, org, lang }) {
         )
       : null;
 
-  // Advances (سلف الموظفين)
   const saveAdvance = () => {
     if (!advForm.employee_id || !advForm.amount) return;
     update("advances", [

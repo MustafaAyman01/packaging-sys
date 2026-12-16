@@ -1,5 +1,3 @@
-// نافذة اختيار مقاس الطباعة للفاتورة: A4 (الفاتورة الكاملة) أو إيصال حراري 80mm.
-// عرض فقط — الاستدعاء الفعلي للطباعة بيتم من الصفحة عن طريق onSelect.
 export function PrintSizeModal({ invoiceNumber, onSelect, onClose }) {
   return (
     <div className="modal-overlay" onClick={onClose}>

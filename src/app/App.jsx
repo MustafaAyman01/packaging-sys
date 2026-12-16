@@ -64,10 +64,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     } catch {}
   }, [theme]);
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
-  // ثيم Pro خيار إضافي: الضغطة الأولى بتفعّله، والتانية بترجّع للفاتح (نفس آلية الحفظ في localStorage)
   const toggleProTheme = () => setTheme((t) => (t === "pro" ? "light" : "pro"));
-  // ERP Pro: تخطيط (Layout) مستقل عن الثيم اللوني — بيشتغل فوق light/dark/pro ومحفوظ بمفتاح منفصل،
-  // وإيقافه بيرجّع التخطيط الأصلي بالكامل بضغطة واحدة (CSS + عناصر عرض بس، بدون أي تأثير على البيانات).
   const [layout, setLayout] = useState(() => {
     try {
       return localStorage.getItem("layout") === "erp" ? "erp" : "default";
@@ -106,10 +103,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     }
   }, [profile]);
 
-  // ── Initial cloud load — Supabase is the single source of truth.        ──
-  // ── A brand-new org simply starts empty; we never seed it from whatever ──
-  // ── happens to be sitting in this browser's localStorage (that data    ──
-  // ── could belong to a completely different user/org on a shared device).──
   const [cloudRetryKey, setCloudRetryKey] = useState(0);
   const explainCloudError = (e) => {
     const msg = (e?.message || String(e || "")).toLowerCase();
@@ -163,11 +156,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     setCloudReady(false);
     setCloudRetryKey((k) => k + 1);
   };
-  // تحديث هادئ للبيانات من غير ما نعرض شاشة تحميل كاملة — مخصوص للعمليات اللي
-  // بتتم عن طريق RPC مباشرة (زي بيع POS) وبتحتاج الشاشات التانية (لوحة التحكم،
-  // التقارير، الفواتير) تعرف بيها فورًا من غير ما الكاشير يعمل Reload يدوي.
-  // بدون spec: إعادة تحميل كاملة (للحالات النادرة). مع spec: تحديث تدريجي للصفوف المتأثرة بس
-  // (انظر fetchIncremental في sync.js) — ده اللي بنستخدمه بعد كل بيع/مرتجع/دفعة/جرد لتوفير الـ Egress.
   const refreshCloudDataSilently = async (spec) => {
     if (!SUPABASE_ENABLED || !profile) return;
     try {
@@ -189,10 +177,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     }
   };
 
-  // Auto-save a local cache copy ONLY when Supabase is disabled (pure offline mode).
-  // When Supabase is enabled, the cloud is the source of truth — we don't
-  // mirror it into the shared browser localStorage at all, to avoid any
-  // chance of one account's data leaking into another session on the same device.
   useEffect(() => {
     if (!SUPABASE_ENABLED) {
       saveData(data);
@@ -247,10 +231,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     const sl = data.stock_levels.find((s) => s.product_id === pid);
     return sl ? sl.quantity : 0;
   };
-  // ---------- المخزون: كل تعديل بيتنفذ كـ delta ذرّي على السيرفر ----------
-  // الطريقة القديمة (updateStockLegacy) كانت بتحسب الرصيد الجديد من نسخة المتصفح وتكتبه كرقم مطلق،
-  // فكانت ممكن تمسح أي تعديل حصل في نفس اللحظة من تاب تاني أو من بيع POS. دلوقتي السيرفر هو اللي
-  // بيجمع الـ delta (apply_stock_delta) والواجهة بتتحدّث فورًا بشكل متفائل وبعدها بتتزامن مع الرصيد الحقيقي.
   const stockPendingRef = useRef(0);
   const resyncStockLevels = async () => {
     try {
@@ -265,7 +245,6 @@ export function App({ features, session, profile, trialEndsAt }) {
       setToastMsg("👁️ وضع المشاهدة فقط — مش مسموح بتعديل المخزون");
       return;
     }
-    // وضع Offline أو قبل تحميل بيانات السحابة: نفس السلوك القديم
     if (!SUPABASE_ENABLED || !profile || !cloudReady) return updateStockLegacy(pid, delta);
     setData((d) => ({ ...d, stock_levels: applyStockDeltaLocal(d.stock_levels, pid, delta, generateId) }));
     stockPendingRef.current += 1;
@@ -328,11 +307,9 @@ export function App({ features, session, profile, trialEndsAt }) {
       };
     });
   const wipeCloudOrgData = async () => {
-    // Delete in dependency-safe order: children before parents
     const order = [
       "payments",
       "invoices",
-      // invoices cascade-deletes invoice_items
       "manufacturing_orders",
       "stock_movements",
       "stock_levels",
@@ -573,31 +550,23 @@ export function App({ features, session, profile, trialEndsAt }) {
       roles: ["owner", "admin", "accountant", "sales", "warehouse", "staff"],
     },
   ];
-  const myRole = profile?.role || "owner"; // when Supabase disabled, profile is null -> full access
-  // لو المستخدم ليه صلاحيات مخصصة (allowed_pages) متسجلة، بتحل محل صلاحيات
-  // الدور الافتراضية بالكامل — وإلا بنرجع لصلاحيات الدور العادية زي ما كانت
+  const myRole = profile?.role || "owner";
   const navItems = navItemsAll.filter((n) => {
     if (features[n.feature] === false) return false;
     return getPageAccess(profile, n, myRole) !== ACCESS_NONE;
   });
-  // مستوى صلاحية الشاشة الحالية: لو "مشاهدة فقط" (ومش شاشة عرض بطبيعتها) بنمنع الكتابة
   const currentNav = navItems.find((n) => n.id === page);
   const readOnly =
     !!currentNav && getPageAccess(profile, currentNav, myRole) === ACCESS_VIEW && !VIEW_ONLY_PAGES.includes(page);
   readOnlyRef.current = readOnly;
   const groups = [...new Set(navItems.map((n) => n.group))];
   const pageTitles = Object.fromEntries(navItems.map((n) => [n.id, t("nav", n.id, lang)]));
-  // لو الصفحة الحالية مش موجودة في صلاحيات المستخدم (زي "dashboard" الافتراضية
-  // لو اتشالت من صلاحياته)، نوجهه لأول صفحة متاحة ليه بدل ما يفضل شايف محتواها
   useEffect(() => {
     if (navItems.length === 0) return;
     if (!navItems.some((n) => n.id === page)) {
       setPage(navItems[0].id);
     }
   }, [navItems.map((n) => n.id).join(","), page]);
-  // أرقام الشارات في القائمة الجانبية: بتتحسب مرة لما البيانات تتغير بس (مش مع كل رندر)،
-  // وبدل find لكل منتج داخل filter (O(منتجات × أرصدة)) بنبني Map مرة واحدة — نفس النتيجة بالظبط
-  // (أول سجل رصيد للمنتج، وصفر لو مفيش).
   const lowStockCount = useMemo(() => {
     const qtyByProduct = new Map();
     for (const sl of data.stock_levels) {
@@ -612,7 +581,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     () => data.invoices.filter((i) => ["draft", "confirmed", "partial"].includes(i.status)).length,
     [data.invoices]
   );
-  // تاريخ اليوم في الشريط العلوي: تنسيق Intl مكلف نسبياً، فبنحسبه مرة لكل يوم مش مع كل رندر
   const dayKey = new Date().toDateString();
   const todayLabel = useMemo(
     () =>

@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { LOGO_SRC, BRAND_NAME } from "../constants/brand";
 
-// شاشة تحميل بهوية Unifra: لوجو في المنتصف بنبض هادي + مؤشر تحميل رفيع + نص عربي (RTL).
-// مكوّن عرض فقط — لا يعتمد على أي بيانات أو منطق دخول/جلب.
 export function SplashScreen({ message = "جاري تجهيز مساحة العمل..." }) {
   const [logoFailed, setLogoFailed] = useState(false);
   return (

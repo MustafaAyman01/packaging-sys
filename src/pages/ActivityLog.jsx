@@ -32,8 +32,6 @@ export function ActivityLog({ profile, toast, lang }) {
   useEffect(() => {
     load();
   }, [filterTable, filterAction]);
-  // نحدد بس أهم الحقول اللي تفرق مع المستخدم لعرضها كملخص تغيير، عشان منغرقوش
-  // في تفاصيل تقنية كتير (زي id أو org_id)
   const INTERESTING_FIELDS = {
     invoices: [
       ["paid_amount", "المبلغ المدفوع"],

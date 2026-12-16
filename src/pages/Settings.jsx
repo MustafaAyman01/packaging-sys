@@ -17,10 +17,9 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   const [members, setMembers] = useState([]);
   const [permMember, setPermMember] = useState(null);
   const [permCustom, setPermCustom] = useState(false);
-  const [permSelected, setPermSelected] = useState({}); // { pageId: "view" | "edit" } — أي شاشة مش مذكورة = غير مسموح
+  const [permSelected, setPermSelected] = useState({});
   const [loading, setLoading] = useState(true);
 
-  // org form
   const [orgName, setOrgName] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [logoPreview, setLogoPreview] = useState("");
@@ -33,13 +32,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   const [showWhatsapp, setShowWhatsapp] = useState(true);
   const [showTaxNumber, setShowTaxNumber] = useState(true);
   const [maxTotalPayables, setMaxTotalPayables] = useState("");
-  // new user form
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
   const [newUserRole, setNewUserRole] = useState("staff");
   const [addingUser, setAddingUser] = useState(false);
-  // my profile form
   const [myName, setMyName] = useState(profile?.full_name || "");
   const canManage = profile && (profile.role === "owner" || profile.role === "admin");
   const loadAll = async () => {
@@ -68,7 +65,6 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
     if (profile) loadAll();
   }, [profile]);
 
-  // Logo upload -> base64 data URL (stored directly, no Storage bucket needed)
   const handleLogoFile = (e) => {
     const file = e.target.files[0];
     if (!file) return;

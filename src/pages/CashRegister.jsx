@@ -7,9 +7,9 @@ const CASH_SESSION_COLUMNS =
 
 export function CashRegister({ toast, viewOnly }) {
   const [loading, setLoading] = useState(true);
-  const [session, setSession] = useState(null); // الجلسة المفتوحة حاليًا (لو موجودة)
+  const [session, setSession] = useState(null);
   const [summary, setSummary] = useState(null);
-  const [walkInCash, setWalkInCash] = useState(0); // مبيعات نقدية مباشرة (العميل السريع) داخل الجلسة الحالية
+  const [walkInCash, setWalkInCash] = useState(0);
   const [history, setHistory] = useState([]);
   const [showOpen, setShowOpen] = useState(false);
   const [showClose, setShowClose] = useState(false);
@@ -19,8 +19,6 @@ export function CashRegister({ toast, viewOnly }) {
   const [closeNotes, setCloseNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // إجمالي مبيعات الكاش المباشرة للعميل السريع النقدي خلال الجلسة (جزء من "وارد نقدي (فواتير)")
-  // — للعرض فقط، مبيغيّرش حساب الرصيد المتوقع اللي بيتحسب على السيرفر.
   const fetchWalkInCash = async (current) => {
     try {
       const { data: wc } = await sb.from("clients").select("id").ilike("name", "عميل نقدي%");

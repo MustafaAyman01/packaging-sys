@@ -10,7 +10,6 @@ export function printInvoice(inv, data, org) {
   const footerLogoHtml = org?.logo_url
     ? `<img src="${esc(org.logo_url)}" alt="logo" style="height:16px;vertical-align:middle;border-radius:3px;margin-left:4px">`
     : "👖";
-  // بيانات تواصل الشركة اللي هتظهر تحت اسمها في الفاتورة، كل واحدة بس لو مفعّلة من الإعدادات وليها قيمة فعلاً
   const companyContactLines = [
     org?.show_address_on_invoice && org?.address ? `📍 ${esc(org.address)}` : null,
     org?.show_phone_on_invoice && org?.phone ? `📞 هاتف: ${esc(org.phone)}` : null,

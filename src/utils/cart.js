@@ -1,7 +1,5 @@
-// منطق سطور سلة نقطة البيع. كل سطر ليه line_id مستقل لأن نفس المنتج ممكن يتكرر.
 import { generateId } from "./format.js";
 
-// أي إضافة (مسح أو اختيار يدوي) = سطر جديد بكمية 1، من غير دمج
 export const addCartLine = (cart, product, makeId = generateId) => [
   ...cart,
   {
@@ -15,11 +13,9 @@ export const addCartLine = (cart, product, makeId = generateId) => [
   },
 ];
 
-// المسودات والبيعات المعلّقة القديمة ما فيهاش line_id
 export const withLineIds = (cart, makeId = generateId) =>
   (Array.isArray(cart) ? cart : []).map((l) => (l.line_id ? l : { ...l, line_id: makeId() }));
 
-// إجمالي المطلوب لكل منتج عبر كل السطور (لفحص المخزون)
 export function quantitiesByProduct(cart) {
   const map = new Map();
   for (const l of cart) {

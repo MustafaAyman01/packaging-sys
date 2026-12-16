@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
 import { isWriteButton } from "../utils/permissions";
 
-// يلفّ الشاشة في وضع "مشاهدة فقط": يعرض شريط تنبيه، ويعطّل أزرار الإضافة/التعديل/الحذف/الحفظ
-// (حتى اللي بتظهر لاحقاً جوه النوافذ المنبثقة) عن طريق MutationObserver.
 export function ReadOnlyGuard({ active, children }) {
   const ref = useRef(null);
 

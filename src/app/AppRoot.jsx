@@ -14,11 +14,11 @@ function LoadingScreen() {
 export function AppRoot() {
   const isInviteMode =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("invite") === "1";
-  const [session, setSession] = useState(undefined); // undefined = loading, null = logged out
-  const [profile, setProfile] = useState(undefined); // undefined = loading, null = none yet
-  const [profileError, setProfileError] = useState(null); // null | "timeout" | "network" | "error"
+  const [session, setSession] = useState(undefined);
+  const [profile, setProfile] = useState(undefined);
+  const [profileError, setProfileError] = useState(null);
   const [features, setFeatures] = useState(DEFAULT_FEATURES);
-  const [trialEndsAt, setTrialEndsAt] = useState(undefined); // undefined = loading, null = no trial limit
+  const [trialEndsAt, setTrialEndsAt] = useState(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -35,7 +35,6 @@ export function AppRoot() {
     if (!SUPABASE_ENABLED || !session) return;
     let cancelled = false;
     const timeout = setTimeout(() => {
-      // لو التحميل أخد أكتر من 10 ثواني، اعتبرها مشكلة اتصال (مش بالضرورة عدم وجود منشأة)
       if (cancelled) return;
       cancelled = true;
       setProfile(null);
@@ -44,7 +43,6 @@ export function AppRoot() {
     }, 10000);
 
     (async () => {
-      // محاولتين قبل ما نستسلم — أي مشكلة شبكة عابرة ممكن تتحل من المحاولة الثانية
       let lastErr = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -82,7 +80,7 @@ export function AppRoot() {
           return;
         } catch (e) {
           lastErr = e;
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 1200)); // فرصة قبل إعادة المحاولة
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 1200));
         }
       }
       if (cancelled) return;

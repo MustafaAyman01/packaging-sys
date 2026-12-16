@@ -3,15 +3,13 @@ import { fc, generateId, today } from "../utils/format";
 import { CategoryUnitManager } from "./CategoryUnitManager";
 import { t } from "../i18n";
 
-// لو اتبعت data + update، بيظهر خيار "+ إضافة منتج جديد" جوه نتائج البحث
-// عشان تقدر تسجّل منتج جديد (خامة أو منتج نهائي) من غير ما تسيب الشاشة اللي انت فيها
 export function ProductPicker({ products, units, value, onSelect, placeholder, renderExtra, data, update, toast, lang }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState(null);
-  const [manageType, setManageType] = useState(null); // "category" | "unit" | null
+  const [manageType, setManageType] = useState(null);
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
   const selected = products.find((p) => p.id === value);

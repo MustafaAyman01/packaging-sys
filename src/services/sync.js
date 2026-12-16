@@ -1,8 +1,6 @@
 import { sb } from "./supabaseClient";
 import { generateId } from "../utils/format";
 
-// يجيب أعلى رقم فاتورة مستخدم فعليًا من قاعدة البيانات مباشرة (مش من الذاكرة المحلية)
-// عشان يتفادى تعارض الأرقام لو حد ضاف بيانات تجريبية من SQL أو من جهاز تاني
 export async function fetchNextInvoiceNumber(orgId, type) {
   const prefix = type === "sale" ? "INV" : "PUR";
   const year = new Date().getFullYear();
@@ -202,11 +200,6 @@ function pickFields(obj, fields) {
   });
   return out;
 }
-// يجيب كل صفوف الجدول من غير ما يقف عند الحد الافتراضي (1000 صف) اللي بترجعه
-// Supabase/PostgREST تلقائيًا لأي سؤال عادي - بيقسم الطلب لدفعات (1000 كل مرة)
-// لحد ما يجيب كل البيانات فعليًا
-// أعمدة محددة للجداول الكبيرة/كثيرة الحركة بدل select("*") — بتوفّر Egress كبير (مثلاً eta_response JSON في الفواتير،
-// وidempotency_key/created_by في الدفعات). كل عمود هنا موجود فعلاً في الـ schema والواجهة بتستخدمه.
 const SELECT_COLUMNS = {
   invoices:
     "id,org_id,invoice_number,type,client_id,supplier_id,invoice_date,due_date,subtotal,discount_amount,tax_rate,tax_amount,total_amount,paid_amount,status,notes,created_at,updated_at",
@@ -228,7 +221,7 @@ async function fetchAllRows(table, orgId) {
       .from(table)
       .select(colsFor(table))
       .eq("org_id", orgId)
-      .order("id") // ترتيب ثابت: من غيره الـ pagination ممكن يكرر/يفوّت صفوف بين الصفحات
+      .order("id")
       .range(from, from + pageSize - 1);
     if (error) return { data: null, error };
     all = all.concat(rows || []);
@@ -253,12 +246,9 @@ function attachItems(invoices, items) {
     if (!itemsByInvoice.has(it.invoice_id)) itemsByInvoice.set(it.invoice_id, []);
     itemsByInvoice.get(it.invoice_id).push(mapItem(it));
   });
-  // بنربط البنود بفواتير منشأتنا المحمّلة بس (عزل إضافي فوق RLS)
   return invoices.map((inv) => ({ ...inv, items: itemsByInvoice.get(inv.id) || [] }));
 }
 async function fetchAllInvoiceItems() {
-  // ملحوظة: تعمّدنا عدم استخدام .in("invoice_id", invIds) هنا لأنه مع وجود آلاف الفواتير الرابط بيبقى
-  // طويل جدًا ويفشل بصمت؛ بنعتمد على RLS لـ invoice_items + pagination بترتيب ثابت.
   let items = [];
   let from = 0;
   const pageSize = 1000;
@@ -279,7 +269,6 @@ async function fetchAllInvoiceItems() {
   return items;
 }
 
-// جلب أرصدة المخزون بس (بدل إعادة تحميل كل بيانات المنشأة) — بنستخدمه بعد تعديلات المخزون الذرّية.
 export async function fetchStockLevels(orgId) {
   const { data, error } = await fetchAllRows("stock_levels", orgId);
   if (error) throw error;
@@ -289,7 +278,6 @@ export async function fetchStockLevels(orgId) {
 export async function fetchCloudData(orgId) {
   const result = {};
   const keys = Object.keys(SYNC_TABLES);
-  // كل الطلبات بالتوازي (الجداول + المرتجعات + بنود الفواتير) بدل ما بنود الفواتير تستنى باقي الجداول
   const [responses, returnsRes, allItems] = await Promise.all([
     Promise.all(keys.map((key) => fetchAllRows(SYNC_TABLES[key].table, orgId))),
     fetchAllRows("invoice_returns", orgId),
@@ -302,10 +290,8 @@ export async function fetchCloudData(orgId) {
       result[key] = [];
       return;
     }
-    // عزل إضافي: لا نقبل أي صف org_id بتاعه مختلف عن المنشأة حتى لو RLS اتعطّل أو اتظبط غلط
     result[key] = (rows || []).filter((r) => r.org_id === undefined || r.org_id === orgId);
   });
-  // مرتجعات الفواتير — قراءة فقط (بتتكتب من RPC record_invoice_return بس)
   if (returnsRes.error) console.error("fetchCloudData error on invoice_returns", returnsRes.error);
   result.invoice_returns = (returnsRes.data || []).filter((r) => r.org_id === orgId);
   if (result.invoices && result.invoices.length) {
@@ -314,14 +300,6 @@ export async function fetchCloudData(orgId) {
   return result;
 }
 
-// ── تحديث تدريجي (Incremental) بعد العمليات اللي بتتم عبر RPC ──────────────────────────────
-// بدل إعادة تحميل كل الجداول بعد كل بيع/مرتجع/دفعة (وده كان بيسحب الفواتير والبنود والدفعات كلها كل مرة)،
-// بنجيب بس الصفوف اللي اتأثرت:
-//   invoiceIds       → الفواتير دي + بنودها + دفعاتها
-//   stockProductIds  → أرصدة المخزون للأصناف دي بس
-//   since + sinceTables → صفوف الجداول "اللي بتتضاف بس" (دفعات/حركات مخزون/سندات/مرتجعات) من وقت معيّن
-//   replaceTables    → جداول صغيرة بتتجاب كاملة (لو لازم)
-// الناتج: { merge: {key: rows}, replace: {key: rows} } والـ App بيدمجها بالـ id في الـ state.
 const SINCE_TABLES = {
   payments: { table: "payments", key: "payments" },
   stock_movements: { table: "stock_movements", key: "stock_movements" },
@@ -393,13 +371,11 @@ export async function fetchIncremental(orgId, spec = {}) {
     );
   });
   await Promise.all(jobs);
-  // عزل إضافي: نتجاهل أي صف من منشأة تانية
   Object.keys(merge).forEach((k) => {
     merge[k] = merge[k].filter((r) => r.org_id === undefined || r.org_id === orgId);
   });
   return { merge, replace };
 }
-// يدمج صفوف جديدة في قائمة موجودة بالـ id (تحديث لو موجود، إضافة لو جديد)
 export function mergeRowsById(existing, incoming) {
   if (!incoming || !incoming.length) return existing;
   const map = new Map((existing || []).map((r) => [r.id, r]));
@@ -472,9 +448,6 @@ export async function pushInitialData(orgId, localData) {
     if (error) console.error("pushInitialData error on", cfg.table, error);
   }
 }
-// وصف بديل مفهوم لليوزر لأنواع الجداول اللي مفيهاش اسم/عنوان واضح على مستوى
-// السجل نفسه (زي حركات المخزون أو أرصدة المخزون)، بدل ما نضطر نعرض الـ ID
-// الداخلي للسجل وهو شكل مش مفهوم للمستخدم العادي.
 function fallbackLabelByTable(item, tableName) {
   switch (tableName) {
     case "stock_movements": {
@@ -507,11 +480,6 @@ function itemLabel(item, tableName) {
     "سجل بيانات"
   );
 }
-// تسجيل في سجل الأنشطة لعمليات بتتم عن طريق RPC مباشرة (مش عن طريق syncTableChange)،
-// عشان نحافظ على نفس الأثر التدقيقي اللي كان موجود قبل التحويل لـ RPC.
-// rows: [{ action, table_name, record_id, details }]
-// إدراج صفوف السجل مع محاولة إعادة واحدة عند فشل مؤقت (شبكة/ضغط) حتى لا تضيع الأحداث.
-// user_id يُفرض من قاعدة البيانات (trigger) = auth.uid() ولا يُعتمد على قيمة العميل.
 async function insertActivityRows(rows) {
   if (!sb || !rows?.length) return;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -519,7 +487,7 @@ async function insertActivityRows(rows) {
       const { error } = await sb.from("activity_log").insert(rows);
       if (!error) return;
       console.error("activity_log insert error", error);
-      if (error.code === "42501" || error.code === "23514") return; // رفض صلاحيات/قيد: إعادة المحاولة لن تفيد
+      if (error.code === "42501" || error.code === "23514") return;
     } catch (e) {
       console.error("activity_log insert exception", e);
     }
@@ -586,8 +554,6 @@ export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
         op: "upsert",
         message: error.message,
       });
-      // مهم: لو فشل حفظ الصف الأساسي، لازم نستبعده من أي معالجة تالية (زي بنود
-      // الفاتورة) عشان منحاولش نربط بيانات بصف مش موجود فعليًا في قاعدة البيانات
       toUpsert.forEach((r) => failedIds.add(r.id));
     }
   }
@@ -602,7 +568,6 @@ export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
       });
     }
   }
-  // نسجّل فقط العمليات اللي نجحت فعلًا (بدل إسقاط السجل كله لو عملية واحدة فشلت)
   const okLogRows = logRows.filter((r) => {
     if (r.action === "delete") return !errors.some((e) => e.op === "delete");
     return !failedIds.has(r.record_id);
@@ -610,7 +575,7 @@ export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
   if (okLogRows.length) insertActivityRows(okLogRows);
   if (cfg.hasItems) {
     for (const [id, item] of newMap) {
-      if (failedIds.has(id)) continue; // الفاتورة نفسها فشلت، منحاولش نسجل بنودها
+      if (failedIds.has(id)) continue;
       const old = oldMap.get(id);
       const oldItemsArr = old?.items || [];
       const newItemsArr = item.items || [];
@@ -625,16 +590,12 @@ export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
         total_price: it.total_price,
       }));
       const newIds = new Set(rows.map((r) => r.id));
-      // نحذف بس البنود القديمة اللي فعلاً اتشالت من الفاتورة (مش موجودة في القائمة
-      // الجديدة)، وسايبين الباقي عشان الـ upsert التالي يحدّثه بدل حذفه وإعادة إضافته
       const idsToDelete = oldItemsArr.map((it) => it.id).filter((oid) => oid && !newIds.has(oid));
       if (idsToDelete.length) {
         const { error: delErr } = await sb.from("invoice_items").delete().in("id", idsToDelete);
         if (delErr) console.error("syncTableChange invoice_items delete error", delErr);
       }
       if (rows.length) {
-        // upsert بدل insert: لو الـ id موجود بالفعل (تعديل فاتورة) يتحدّث بدل ما يدّي
-        // duplicate key error زي ما كان بيحصل مع delete+insert المنفصلين
         const { error } = await sb.from("invoice_items").upsert(rows);
         if (error) {
           console.error("syncTableChange invoice_items error", error);

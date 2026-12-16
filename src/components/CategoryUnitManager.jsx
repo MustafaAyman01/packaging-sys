@@ -2,8 +2,6 @@ import { useState } from "react";
 import { generateId } from "../utils/format";
 import { t } from "../i18n";
 
-// مكوّن مشترك لإدارة الفئات ووحدات القياس (إضافة / تعديل / حذف)
-// مستخدم من صفحة المنتجات وأيضًا من داخل ProductPicker (لإضافة منتج جديد بسرعة من أي شاشة)
 export function CategoryUnitManager({ type, data, update, toast, onClose, onSelectCreated, lang }) {
   const [editingItemId, setEditingItemId] = useState(null);
   const [name, setName] = useState("");

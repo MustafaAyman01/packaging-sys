@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-// نبرة الرسالة بتتحدد من بادئتها/كلماتها (عرض فقط) عشان نلوّنها ونوضّح نوعها — الرسالة نفسها ما بتتغيّرش.
 function toastTone(msg) {
   if (typeof msg !== "string") return "info";
   const m = msg.trim();
@@ -15,7 +14,6 @@ const TONE_ICON = { success: "✓", error: "!", info: "i" };
 export function Toast({ msg, onHide }) {
   const tone = toastTone(msg);
   useEffect(() => {
-    // رسائل الخطأ بتفضل وقت أطول شوية عشان تتقرأ
     const t = setTimeout(onHide, tone === "error" ? 4500 : 2500);
     return () => clearTimeout(t);
   }, []);

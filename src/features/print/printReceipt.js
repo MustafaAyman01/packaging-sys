@@ -1,13 +1,6 @@
 import { fc, fd } from "../../utils/format";
 import { esc } from "./escape";
 
-// قالب طباعة إيصال مخصوص لطابعات الريسيت الحرارية (80mm) — منفصل تمامًا عن
-// قالب A4 الموجود في printInvoice.js، لأن التصميمين مختلفين جذريًا (عمود واحد
-// ضيق، خط أكبر نسبيًا، بدون توقيعات، مقاس ورقة فعلي 80mm مش A4).
-//
-// invoice: { invoice_number, invoice_date, subtotal, tax_amount, total_amount, paid_amount }
-// items: [{ name, quantity, unit_price, total_price }]
-// org: { name, name_ar, phone, address }
 export function printReceipt(invoice, items, org) {
   const companyName = org?.name_ar || org?.name || "مصنع الملابس";
   const w = window.open("", "_blank", "width=400,height=700");
