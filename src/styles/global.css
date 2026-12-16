@@ -3655,3 +3655,139 @@ html .stat-card.kpi-card {
     display: none;
   }
 }
+
+/* ── ERP Pro: مراجعة تناسق وتباين (عرض فقط، بدون blur ولا transition: all) ── */
+/* الداكن: --text3 الأصلي (#6b6b82) تباينه ~3.4:1 فوق الكروت، نرفعه لقراءة أوضح */
+html[data-layout="erp"][data-theme="dark"] {
+  --text3: #9a9bb3;
+  --text2: #b6b7c8;
+  --border2: #44465f;
+  --erp-side-muted: rgba(148, 163, 184, 0.85);
+}
+/* زر الدفع/الإتمام: أبيض فوق أخضر الداكن الفاتح كان تباينه ضعيف */
+html[data-layout="erp"][data-theme="dark"] .pos-pay-btn,
+html[data-layout="erp"][data-theme="dark"] .pos-modal .modal-footer .btn-primary {
+  background: #23774d;
+  color: #fff;
+}
+html[data-layout="erp"][data-theme="dark"] .pos-pay-btn:hover:not(:disabled) {
+  background: #1d6340;
+}
+html[data-layout="erp"] .pos-pay-btn:disabled {
+  opacity: 0.8;
+}
+/* الثيم الفاتح: نصوص الحالة الثانوية وفلاتر الشريط */
+html[data-layout="erp"]:not([data-theme="dark"]) .erp-jump-kbd {
+  color: var(--text2);
+}
+html[data-layout="erp"] tbody tr:nth-child(even) td {
+  background: transparent;
+}
+html[data-layout="erp"] tbody tr:hover td {
+  background: var(--accent-light);
+}
+html[data-layout="erp"][data-theme="dark"] tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+/* الشريط العلوي: عنوان ينقطع بنقاط بدل ما يزق الأزرار، والأزرار ما تتكسرش */
+html[data-layout="erp"] .topbar {
+  gap: 12px;
+}
+html[data-layout="erp"] .topbar-title,
+html[data-layout="erp"] .erp-topbar-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-layout="erp"] .topbar-actions > * {
+  flex-shrink: 0;
+}
+
+/* الكروت والجداول: تمرير أفقي داخل الكارت فقط، ومنع تمدد الصفحة */
+html[data-layout="erp"] .content {
+  min-width: 0;
+  max-width: 100%;
+}
+html[data-layout="erp"] .card {
+  max-width: 100%;
+}
+html[data-layout="erp"] .card-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+html[data-layout="erp"] .filter-row {
+  flex-wrap: wrap;
+}
+html[data-layout="erp"] .filter-row > input,
+html[data-layout="erp"] .filter-row > select {
+  min-width: 0;
+}
+html[data-layout="erp"] td,
+html[data-layout="erp"] th {
+  overflow-wrap: break-word;
+}
+html[data-layout="erp"] td .table-actions {
+  flex-wrap: wrap;
+}
+
+/* المودالات: نفس لغة ERP (حواف 12px، هوامش أهدأ، حد أقصى للارتفاع بالـ dvh) */
+html[data-layout="erp"] .modal {
+  border-radius: 12px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  box-shadow: var(--shadow-md);
+}
+html[data-layout="erp"] .modal-header {
+  padding: 14px 20px;
+  border-radius: 12px 12px 0 0;
+}
+html[data-layout="erp"] .modal-body {
+  padding: 18px 20px;
+}
+html[data-layout="erp"] .modal-footer {
+  padding: 14px 20px;
+  border-radius: 0 0 12px 12px;
+}
+
+@media (max-width: 880px) {
+  html[data-layout="erp"] .topbar-actions {
+    gap: 6px;
+  }
+  html[data-layout="erp"] .topbar-title,
+  html[data-layout="erp"] .erp-topbar-title {
+    font-size: 15px;
+  }
+  html[data-layout="erp"] .modal-overlay {
+    padding: 10px;
+  }
+  html[data-layout="erp"] .modal-header,
+  html[data-layout="erp"] .modal-body,
+  html[data-layout="erp"] .modal-footer {
+    padding-inline: 14px;
+  }
+  html[data-layout="erp"] .modal-footer .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  html[data-layout="erp"] td,
+  html[data-layout="erp"] th {
+    padding: 9px 10px;
+  }
+  html[data-layout="erp"] .card-header,
+  html[data-layout="erp"] .card-body {
+    padding: 12px;
+  }
+}
+@media (max-width: 420px) {
+  html[data-layout="erp"] .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-layout="erp"] .stat-value {
+    font-size: 18px;
+  }
+  html[data-layout="erp"] .erp-toggle {
+    padding: 0 8px;
+  }
+}
