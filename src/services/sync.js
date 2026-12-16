@@ -510,13 +510,25 @@ function itemLabel(item, tableName) {
 // تسجيل في سجل الأنشطة لعمليات بتتم عن طريق RPC مباشرة (مش عن طريق syncTableChange)،
 // عشان نحافظ على نفس الأثر التدقيقي اللي كان موجود قبل التحويل لـ RPC.
 // rows: [{ action, table_name, record_id, details }]
+// إدراج صفوف السجل مع محاولة إعادة واحدة عند فشل مؤقت (شبكة/ضغط) حتى لا تضيع الأحداث.
+// user_id يُفرض من قاعدة البيانات (trigger) = auth.uid() ولا يُعتمد على قيمة العميل.
+async function insertActivityRows(rows) {
+  if (!sb || !rows?.length) return;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const { error } = await sb.from("activity_log").insert(rows);
+      if (!error) return;
+      console.error("activity_log insert error", error);
+      if (error.code === "42501" || error.code === "23514") return; // رفض صلاحيات/قيد: إعادة المحاولة لن تفيد
+    } catch (e) {
+      console.error("activity_log insert exception", e);
+    }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+}
 export function logActivityRows(orgId, userId, rows) {
   if (!sb || !orgId || !rows?.length) return;
-  sb.from("activity_log")
-    .insert(rows.map((r) => ({ org_id: orgId, user_id: userId || null, ...r })))
-    .then(({ error }) => {
-      if (error) console.error("activity_log insert error", error);
-    });
+  insertActivityRows(rows.map((r) => ({ org_id: orgId, user_id: userId || null, ...r })));
 }
 export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
   const cfg = SYNC_TABLES[key];
@@ -590,13 +602,12 @@ export async function syncTableChange(orgId, key, oldItems, newItems, userId) {
       });
     }
   }
-  if (logRows.length && errors.length === 0) {
-    sb.from("activity_log")
-      .insert(logRows)
-      .then(({ error }) => {
-        if (error) console.error("activity_log insert error", error);
-      });
-  }
+  // نسجّل فقط العمليات اللي نجحت فعلًا (بدل إسقاط السجل كله لو عملية واحدة فشلت)
+  const okLogRows = logRows.filter((r) => {
+    if (r.action === "delete") return !errors.some((e) => e.op === "delete");
+    return !failedIds.has(r.record_id);
+  });
+  if (okLogRows.length) insertActivityRows(okLogRows);
   if (cfg.hasItems) {
     for (const [id, item] of newMap) {
       if (failedIds.has(id)) continue; // الفاتورة نفسها فشلت، منحاولش نسجل بنودها

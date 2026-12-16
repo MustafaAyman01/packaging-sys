@@ -12,7 +12,7 @@ export function ActivityLog({ profile, toast, lang }) {
     setLoading(true);
     let query = sb
       .from("activity_log")
-      .select("*, profiles(full_name)")
+      .select("id, action, table_name, record_id, details, created_at, profiles(full_name)")
       .eq("org_id", profile.org_id)
       .order("created_at", {
         ascending: false,
@@ -47,7 +47,7 @@ export function ActivityLog({ profile, toast, lang }) {
     ],
   };
   const changeSummary = (log) => {
-    const label = log.details?.label || "—";
+    const label = log.details?.label || (log.record_id ? `مرجع: ${String(log.record_id).slice(0, 8)}` : "—");
     if (log.action !== "update" || !log.details?.old || !log.details?.new) return label;
     const fields = INTERESTING_FIELDS[log.table_name];
     if (!fields) return label;
@@ -167,7 +167,7 @@ export function ActivityLog({ profile, toast, lang }) {
                         fontWeight: 500,
                       }}
                     >
-                      {log.profiles?.full_name || "—"}
+                      {log.profiles?.full_name || "النظام"}
                     </td>
                     <td>
                       <span
@@ -189,6 +189,7 @@ export function ActivityLog({ profile, toast, lang }) {
                         color: "var(--text2)",
                         maxWidth: 320,
                       }}
+                      title={log.record_id ? `ID: ${log.record_id}` : undefined}
                     >
                       {changeSummary(log)}
                     </td>
