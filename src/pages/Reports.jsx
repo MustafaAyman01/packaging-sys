@@ -5,6 +5,8 @@ import { getPartyBalance, getUnappliedMap } from "../utils/balance";
 import { getWalkInClientIds, isWalkInInvoice, isWalkInClient } from "../utils/walkIn";
 import { isReturnRefundVoucher, sumAdvanceDeductions } from "../utils/profit";
 import { t } from "../i18n";
+import { PAYMENT_METHODS } from "../constants/labels";
+import { summarizeByMethod } from "../utils/paymentMethods";
 
 export function Reports({ data, getStockQty, org, lang }) {
   const [tab, setTab] = useState("kpi");
@@ -96,6 +98,7 @@ export function Reports({ data, getStockQty, org, lang }) {
   };
   const range = getRange(period);
   const prevRange = getPrevRange(period);
+  const methodRows = tab === "methods" ? summarizeByMethod(data, (d) => inRange(d, range)) : [];
 
   const filterInvs = (r, type) =>
     data.invoices.filter((i) => i.type === type && i.status !== "cancelled" && inRange(i.invoice_date, r));
@@ -155,7 +158,9 @@ export function Reports({ data, getStockQty, org, lang }) {
   const totalUnappliedSupplier = Object.values(unappliedBySupplier).reduce((s, v) => s + v, 0);
   const walkInIds = getWalkInClientIds(data);
   const totalReceivablesAllTime =
-    allTimeSales.filter((i) => !isWalkInInvoice(i, walkInIds)).reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedClient;
+    allTimeSales
+      .filter((i) => !isWalkInInvoice(i, walkInIds))
+      .reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedClient;
   const totalPayablesAllTime =
     allTimePurch.reduce((s, i) => s + (i.total_amount - i.paid_amount), 0) - totalUnappliedSupplier;
   const clientDebtsList = data.clients
@@ -381,6 +386,7 @@ export function Reports({ data, getStockQty, org, lang }) {
           ["products", "المنتجات"],
           ["clients", "العملاء"],
           ["expenses", "المصروفات"],
+          ["methods", "وسائل الدفع"],
         ].map(([k, v]) => (
           <div key={k} className={`tab${tab === k ? " active" : ""}`} onClick={() => setTab(k)}>
             {v}
@@ -681,7 +687,13 @@ export function Reports({ data, getStockQty, org, lang }) {
             <button
               className="btn btn-secondary"
               onClick={() =>
-                printDebtsSheet(clientDebtsList, supplierDebtsList, clientCreditsList, supplierCreditsList, org)
+                printDebtsSheet(
+                  clientDebtsList,
+                  supplierDebtsList,
+                  clientCreditsList,
+                  supplierCreditsList,
+                  org
+                )
               }
             >
               🖨️ طباعة كشف المديونيات
@@ -976,6 +988,73 @@ export function Reports({ data, getStockQty, org, lang }) {
               <div className="empty-state">
                 <div className="icon">💸</div>
                 <p>لا توجد مصروفات في هذه الفترة</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {tab === "methods" && (
+        <div>
+          <div className="stat-grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(190px,1fr))" }}>
+            {methodRows.map(([m, r]) => (
+              <div className="stat-card" key={m}>
+                <div className="stat-label">{PAYMENT_METHODS[m] || m}</div>
+                <div className="stat-value" style={{ color: r.net < 0 ? "var(--red)" : "var(--green)" }}>
+                  {fc(r.net)}
+                </div>
+                <div className="stat-sub">{r.count} حركة</div>
+              </div>
+            ))}
+          </div>
+          <div className="card" style={{ marginTop: 16 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>الوسيلة</th>
+                  <th>تحصيل</th>
+                  <th>مدفوع للموردين</th>
+                  <th>سندات قبض</th>
+                  <th>سندات صرف</th>
+                  <th>مصروفات</th>
+                  <th>سلف</th>
+                  <th>الصافي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {methodRows.map(([m, r]) => (
+                  <tr key={m}>
+                    <td>
+                      <span className="tag">{PAYMENT_METHODS[m] || m}</span>
+                    </td>
+                    <td style={{ color: "var(--green)" }}>{fc(r.received)}</td>
+                    <td style={{ color: "var(--red)" }}>{fc(r.paid)}</td>
+                    <td style={{ color: "var(--green)" }}>{fc(r.vouchersIn)}</td>
+                    <td style={{ color: "var(--red)" }}>{fc(r.vouchersOut)}</td>
+                    <td style={{ color: "var(--red)" }}>{fc(r.expenses)}</td>
+                    <td style={{ color: "var(--red)" }}>{fc(r.advances)}</td>
+                    <td style={{ fontWeight: 700, color: r.net < 0 ? "var(--red)" : "var(--green)" }}>
+                      {fc(r.net)}
+                    </td>
+                  </tr>
+                ))}
+                {methodRows.length > 0 && (
+                  <tr>
+                    <td style={{ fontWeight: 700 }}>الإجمالي</td>
+                    {["received", "paid", "vouchersIn", "vouchersOut", "expenses", "advances", "net"].map(
+                      (k) => (
+                        <td key={k} style={{ fontWeight: 700 }}>
+                          {fc(methodRows.reduce((acc, [, r]) => acc + r[k], 0))}
+                        </td>
+                      )
+                    )}
+                  </tr>
+                )}
+              </tbody>
+            </table>
+            {methodRows.length === 0 && (
+              <div className="empty-state">
+                <div className="icon">💳</div>
+                <p>لا توجد حركات في هذه الفترة</p>
               </div>
             )}
           </div>

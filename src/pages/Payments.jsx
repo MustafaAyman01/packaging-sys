@@ -22,6 +22,7 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
   const [mode, setMode] = useState("invoice");
   const [editingPayment, setEditingPayment] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [methodFilter, setMethodFilter] = useState("");
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const [invoicePickerOpen, setInvoicePickerOpen] = useState(false);
   const invoicePickerRef = useRef(null);
@@ -54,7 +55,10 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
   const filteredUnpaid = unpaid.filter((i) => {
     if (!invoiceSearch) return true;
     const q = invoiceSearch.toLowerCase();
-    const party = i.type === "sale" ? data.clients.find((c) => c.id === i.client_id) : data.suppliers.find((s) => s.id === i.supplier_id);
+    const party =
+      i.type === "sale"
+        ? data.clients.find((c) => c.id === i.client_id)
+        : data.suppliers.find((s) => s.id === i.supplier_id);
     return i.invoice_number.toLowerCase().includes(q) || (party?.name || "").toLowerCase().includes(q);
   });
   const unpaidForParty = (partyType, partyId) => {
@@ -317,12 +321,21 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
     const inv = p.invoice_id ? data.invoices.find((i) => i.id === p.invoice_id) : null;
     return isWalkInInvoice(inv, walkInIds);
   };
-  const salePayments = data.payments.filter((p) => !isWalkInPayment(p)).filter((p) => {
-    if (p.party_type === "client") return true;
-    if (p.party_type === "supplier") return false;
-    const inv = data.invoices.find((i) => i.id === p.invoice_id);
-    return !inv || inv.type === "sale";
-  });
+  const salePayments = data.payments
+    .filter((p) => !isWalkInPayment(p))
+    .filter((p) => {
+      if (p.party_type === "client") return true;
+      if (p.party_type === "supplier") return false;
+      const inv = data.invoices.find((i) => i.id === p.invoice_id);
+      return !inv || inv.type === "sale";
+    });
+  const methodTotals = Object.entries(
+    salePayments.reduce((acc, p) => {
+      const m = p.method || "cash";
+      acc[m] = (acc[m] || 0) + p.amount;
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]);
   const totalCollected = salePayments.reduce((s, p) => s + p.amount, 0);
   return (
     <div>
@@ -372,12 +385,28 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
           </div>
         </div>
       </div>
-      <div
-        style={{
-          marginBottom: 16,
-          textAlign: "left",
-        }}
-      >
+      {methodTotals.length > 0 && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          {methodTotals.map(([m, amt]) => (
+            <span className="tag" key={m}>
+              {PAYMENT_METHODS[m] || m}: {fc(amt)}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="filter-row" style={{ marginBottom: 16, justifyContent: "space-between" }}>
+        <select
+          value={methodFilter}
+          onChange={(e) => setMethodFilter(e.target.value)}
+          style={{ maxWidth: 220 }}
+        >
+          <option value="">كل وسائل الدفع</option>
+          {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
         <button className="btn btn-primary" onClick={() => setShowModal(true)}>
           + تسجيل دفعة
         </button>
@@ -399,6 +428,7 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
           <tbody>
             {[...data.payments]
               .filter((p) => !isWalkInPayment(p))
+              .filter((p) => !methodFilter || p.method === methodFilter)
               .sort((a, b) => b.payment_date.localeCompare(a.payment_date))
               .map((p) => {
                 const inv = data.invoices.find((i) => i.id === p.invoice_id);
@@ -509,8 +539,8 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
                         invoicePickerOpen
                           ? invoiceSearch
                           : form.invoice_id
-                          ? data.invoices.find((i) => i.id === form.invoice_id)?.invoice_number || ""
-                          : ""
+                            ? data.invoices.find((i) => i.id === form.invoice_id)?.invoice_number || ""
+                            : ""
                       }
                       onFocus={() => {
                         setInvoicePickerOpen(true);
@@ -655,7 +685,10 @@ export function Payments({ data, update, toast, lang, refreshData, myRole }) {
                         }
                       >
                         <option value="">اختر</option>
-                        {(form.party_type === "client" ? data.clients.filter((c) => !isWalkInClient(c)) : data.suppliers)
+                        {(form.party_type === "client"
+                          ? data.clients.filter((c) => !isWalkInClient(c))
+                          : data.suppliers
+                        )
                           .filter((p) => p.is_active)
                           .map((p) => (
                             <option key={p.id} value={p.id}>

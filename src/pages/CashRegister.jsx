@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { sb } from "../services/supabaseClient";
 import { fc, fd } from "../utils/format";
+import { PAYMENT_METHODS } from "../constants/labels";
+import { PAYMENT_METHOD_ORDER } from "../utils/paymentMethods";
 
 const CASH_SESSION_COLUMNS =
   "id,status,opened_at,closed_at,opened_by,closed_by,opening_balance,expected_closing_balance,actual_closing_balance,difference,notes";
@@ -316,6 +318,21 @@ export function CashRegister({ toast, viewOnly }) {
                     {fc(summary.expected_balance)}
                   </span>
                 </div>
+              </div>
+            )}
+            {summary && Object.keys(summary.non_cash_net || {}).length > 0 && (
+              <div className="totals-box" style={{ marginTop: 14 }}>
+                <div className="totals-row" style={{ fontWeight: 700 }}>
+                  <span>حركة وسائل الدفع غير النقدية (لا تدخل في الدرج)</span>
+                </div>
+                {Object.entries(summary.non_cash_net)
+                  .sort((a, b) => PAYMENT_METHOD_ORDER.indexOf(a[0]) - PAYMENT_METHOD_ORDER.indexOf(b[0]))
+                  .map(([m, net]) => (
+                    <div className="totals-row" key={m}>
+                      <span>{PAYMENT_METHODS[m] || m}</span>
+                      <span style={{ color: net < 0 ? "var(--red)" : "var(--green)" }}>{fc(net)}</span>
+                    </div>
+                  ))}
               </div>
             )}
           </div>
