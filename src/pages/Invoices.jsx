@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ProductPicker } from "../components/ProductPicker";
 import { PartyPicker } from "../components/PartyPicker";
 import { StatusBadge } from "../components/StatusBadge";
@@ -11,6 +11,9 @@ import { sb } from "../services/supabaseClient";
 import { t } from "../i18n";
 import { getPartyBalance } from "../utils/balance";
 import { remainingQtys, hasReturns, computeReturn } from "../utils/returns";
+import { buildReturnEntries } from "../utils/returnEntries";
+import { printReturn } from "../features/print/printReturn";
+import { ReturnViewModal } from "../components/ReturnViewModal";
 import { isHardenedBackend, isInvoiceFlowsReady } from "../services/backend";
 import {
   resolveInitialPayment,
@@ -44,6 +47,27 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     reference_number: "",
     notes: "",
   });
+  const [kindFilter, setKindFilter] = useState(""); // "" | "invoices" | "returns"
+  const [viewReturn, setViewReturn] = useState(null);
+  const returnEntries = useMemo(
+    () => buildReturnEntries(data),
+    [data.invoices, data.invoice_returns, data.stock_movements, data.products]
+  );
+  const returnedInvoiceIds = useMemo(() => new Set(returnEntries.map((r) => r.invoice.id)), [returnEntries]);
+  const partyNameOf = (type, clientId, supplierId) =>
+    type === "sale"
+      ? data.clients.find((c) => c.id === clientId)?.name
+      : data.suppliers.find((s) => s.id === supplierId)?.name;
+  const returnPartyName = (r) => partyNameOf(r.type, r.party_id, r.party_id);
+  const openView = (inv) => {
+    setViewInv(inv);
+    setQuickPay({
+      amount: (inv.total_amount - inv.paid_amount).toFixed(2),
+      method: "cash",
+      reference_number: "",
+      notes: "",
+    });
+  };
   const soonCutoff = (() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
@@ -73,6 +97,24 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       }
       return b.invoice_date.localeCompare(a.invoice_date) || (b.created_at || "").localeCompare(a.created_at || "");
     });
+  // المرتجعات ملهاش حالة ولا تاريخ استحقاق، فبتختفي لما أي فلتر منهم يتفعّل
+  const shownReturns =
+    kindFilter === "invoices" || statusFilter || dueFilter
+      ? []
+      : returnEntries.filter(
+          (r) =>
+            (!typeFilter || r.type === typeFilter) &&
+            (!search ||
+              r.number.includes(search) ||
+              r.invoice.invoice_number.includes(search) ||
+              returnPartyName(r)?.includes(search))
+        );
+  let rows = kindFilter === "returns" ? [] : filtered.map((inv) => ({ inv, date: inv.invoice_date, at: inv.created_at }));
+  if (shownReturns.length) {
+    rows = rows
+      .concat(shownReturns.map((ret) => ({ ret, date: ret.date, at: ret.created_at })))
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || ""));
+  }
   const newInvNum = (type) => {
     const prefix = type === "sale" ? "INV" : "PUR";
     const year = new Date().getFullYear();
@@ -897,6 +939,37 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           + فاتورة مشتريات
         </button>
       </div>
+      <div
+        data-ro-allow
+        role="group"
+        aria-label="عرض الفواتير أو المرتجعات"
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}
+      >
+        {[
+          ["", "الكل"],
+          ["invoices", "الفواتير فقط"],
+          ["returns", `↩ المرتجعات (${returnEntries.length})`],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={`btn btn-sm ${kindFilter === value ? "btn-primary" : "btn-secondary"}`}
+            aria-pressed={kindFilter === value}
+            onClick={() => {
+              setKindFilter(value);
+              if (value === "returns") {
+                setStatusFilter("");
+                setDueFilter("");
+              }
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        {(statusFilter || dueFilter) && returnEntries.length > 0 && (
+          <span style={{ color: "var(--text3)", fontSize: 12 }}>المرتجعات مخفية مع فلتر الحالة أو الاستحقاق</span>
+        )}
+      </div>
       <div className="card">
         <table>
           <thead>
@@ -914,11 +987,53 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             </tr>
           </thead>
           <tbody>
-            {filtered.map((inv) => {
-              const party =
-                inv.type === "sale"
-                  ? data.clients.find((c) => c.id === inv.client_id)?.name
-                  : data.suppliers.find((s) => s.id === inv.supplier_id)?.name;
+            {rows.map(({ inv, ret }) => {
+              if (ret) {
+                const retStyle = { color: "var(--return-text)", fontWeight: 600 };
+                return (
+                  <tr key={ret.id} style={{ background: "var(--return-bg)" }}>
+                    <td style={{ ...retStyle, borderInlineStart: "4px solid var(--return-text)" }}>
+                      ↩ {ret.number}
+                      <div style={{ fontSize: 11, fontWeight: 400, color: "var(--text3)" }}>
+                        من فاتورة {ret.invoice.invoice_number}
+                        {ret.invoice.status === "cancelled" && " (ملغاة)"}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="badge badge-return">
+                        {ret.type === "sale" ? "مرتجع بيع" : "مرتجع شراء"}
+                      </span>
+                    </td>
+                    <td>{returnPartyName(ret) || "—"}</td>
+                    <td>{fd(ret.date)}</td>
+                    <td>—</td>
+                    <td style={retStyle}>
+                      <bdi dir="ltr">−</bdi> {fc(ret.value)}
+                      {ret.estimated && <div style={{ fontSize: 11, fontWeight: 400 }}>تقديرية</div>}
+                    </td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>
+                      <span className="badge badge-return">مرتجع</span>
+                    </td>
+                    <td>
+                      <div className="table-actions" data-ro-allow>
+                        <button className="btn btn-secondary btn-sm" onClick={() => setViewReturn(ret)}>
+                          {t("actions", "view", lang)}
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => printReturn(ret, returnPartyName(ret), org)}
+                          title="طباعة المرتجع"
+                        >
+                          🖨️
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
+              const party = partyNameOf(inv.type, inv.client_id, inv.supplier_id);
               const overdue = inv.due_date < today() && !["paid", "cancelled"].includes(inv.status);
               const dueSoon =
                 !overdue &&
@@ -947,6 +1062,11 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                     }}
                   >
                     {inv.invoice_number}
+                    {returnedInvoiceIds.has(inv.id) && (
+                      <div style={{ fontSize: 11, fontWeight: 400, color: "var(--return-text)" }}>
+                        الإجمالي بعد خصم المرتجع
+                      </div>
+                    )}
                     {overdue && (
                       <span
                         style={{
@@ -1005,15 +1125,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                     <div className="table-actions">
                       <button
                         className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setViewInv(inv);
-                          setQuickPay({
-                            amount: (inv.total_amount - inv.paid_amount).toFixed(2),
-                            method: "cash",
-                            reference_number: "",
-                            notes: "",
-                          });
-                        }}
+                        onClick={() => openView(inv)}
                       >
                         {t("actions", "view", lang)}
                       </button>
@@ -1037,10 +1149,10 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             })}
           </tbody>
         </table>
-        {filtered.length === 0 && (
+        {rows.length === 0 && (
           <div className="empty-state">
             <div className="icon">📄</div>
-            <p>لا توجد فواتير</p>
+            <p>{kindFilter === "returns" ? "لا توجد مرتجعات مطابقة" : "لا توجد فواتير"}</p>
           </div>
         )}
       </div>
@@ -1889,6 +2001,19 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             </div>
           </div>
         </div>
+      )}
+
+      {viewReturn && (
+        <ReturnViewModal
+          entry={viewReturn}
+          partyName={returnPartyName(viewReturn)}
+          onClose={() => setViewReturn(null)}
+          onPrint={() => printReturn(viewReturn, returnPartyName(viewReturn), org)}
+          onOpenInvoice={() => {
+            openView(viewReturn.invoice);
+            setViewReturn(null);
+          }}
+        />
       )}
 
       {printTarget && (
