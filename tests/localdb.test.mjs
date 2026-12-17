@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDatabase } from "../src/db/database.js";
 import { createRepository } from "../src/db/repository.js";
-import { STORES } from "../src/db/schema.js";
+import { AUTH_STORES, STORES } from "../src/db/schema.js";
 import { INITIAL_DATA } from "../src/constants/initialData.js";
 
 let n = 0;
@@ -25,7 +25,7 @@ const invoice = {
 
 test("creates every store", async () => {
   const { db } = await setup();
-  assert.deepEqual(db.tables.map((t) => t.name).sort(), Object.keys(STORES).sort());
+  assert.deepEqual(db.tables.map((t) => t.name).sort(), Object.keys({ ...STORES, ...AUTH_STORES }).sort());
 });
 
 test("saves invoice with ordered items", async () => {

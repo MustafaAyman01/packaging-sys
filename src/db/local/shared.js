@@ -20,10 +20,16 @@ export const normalizeMethod = (method) => {
   return value;
 };
 
+let actorId = null;
+export const setActor = (id) => {
+  actorId = id;
+};
+export const getActor = () => actorId;
+
 export const logActivity = (db, action, table_name, record_id, label, extra = {}) =>
   db.activity_log.add({
     id: newId(),
-    user_id: null,
+    user_id: actorId,
     action,
     table_name,
     record_id,

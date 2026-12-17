@@ -60,6 +60,7 @@ export const ACTIVITY_TABLE_LABELS = {
   cash_sessions: "جلسات الخزنة",
   stocktake: "جرد المخزون",
   invoice_returns: "مرتجعات الفواتير",
+  profiles: "المستخدمون",
 };
 
 export const ACTIVITY_ACTION_LABELS = {
@@ -72,6 +73,7 @@ export const ROLE_LABELS = {
   owner: "مالك",
   admin: "مدير",
   accountant: "محاسب",
+  cashier: "كاشير",
   sales: "مبيعات",
   warehouse: "مخزن",
   staff: "موظف",

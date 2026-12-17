@@ -4,6 +4,30 @@ export const ACCESS_EDIT = "edit";
 
 export const VIEW_ONLY_PAGES = ["dashboard", "reports", "activity_log"];
 
+const SALES = ["owner", "admin", "accountant", "cashier", "sales"];
+const BOOKS = ["owner", "admin", "accountant"];
+const MANAGERS = ["owner", "admin"];
+
+export const PAGE_ROLES = {
+  dashboard: MANAGERS,
+  pos: SALES,
+  invoices: SALES,
+  clients: SALES,
+  products: [...SALES, "warehouse"],
+  stock: ["owner", "admin", "warehouse"],
+  manufacturing_orders: ["owner", "admin", "warehouse"],
+  suppliers: [...BOOKS, "warehouse"],
+  payments: BOOKS,
+  cash_vouchers: BOOKS,
+  cash_register: BOOKS,
+  expenses: BOOKS,
+  hr: BOOKS,
+  csv_import: MANAGERS,
+  reports: BOOKS,
+  activity_log: MANAGERS,
+  settings: [...SALES, "warehouse", "staff"],
+};
+
 export const ACCESS_LABELS = {
   [ACCESS_NONE]: "🚫 غير مسموح",
   [ACCESS_VIEW]: "👁️ مشاهدة فقط",

@@ -1,6 +1,7 @@
 import {
   assertUnlocked,
   fail,
+  getActor,
   getOpenSession,
   localDay,
   logActivity,
@@ -135,7 +136,7 @@ export async function openSession(db, { p_opening_balance, p_notes }) {
     id: newId(),
     status: "open",
     opened_at: now(),
-    opened_by: null,
+    opened_by: getActor(),
     opening_balance: opening,
     notes: differs
       ? `${p_notes || ""} ⚠️ افتتاحي يدوي ${opening} يختلف عن آخر إقفال ${last}`.trim()
@@ -222,7 +223,7 @@ export async function closeSession(db, { p_session_id, p_actual_closing_balance,
     ...session,
     status: "closed",
     closed_at: now(),
-    closed_by: null,
+    closed_by: getActor(),
     expected_closing_balance: expected_balance,
     actual_closing_balance: p_actual_closing_balance,
     difference: num(p_actual_closing_balance - expected_balance),

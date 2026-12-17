@@ -1,5 +1,7 @@
 export const DB_NAME = "unifra_offline";
 
+export const AUTH_STORES = { credentials: "user_id" };
+
 export const STORES = {
   categories: "id, name",
   units: "id, name",

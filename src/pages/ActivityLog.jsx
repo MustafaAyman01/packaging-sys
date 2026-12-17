@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { sb } from "../services/supabaseClient";
+import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 import { ACTIVITY_TABLE_LABELS, ACTIVITY_ACTION_LABELS } from "../constants/labels";
 import { t } from "../i18n";
 
@@ -17,7 +17,7 @@ export function ActivityLog({ profile, toast, lang }) {
         ascending: false,
       })
       .limit(200);
-    if (profile) query = query.eq("org_id", profile.org_id);
+    if (SUPABASE_ENABLED && profile) query = query.eq("org_id", profile.org_id);
     if (filterTable) query = query.eq("table_name", filterTable);
     if (filterAction) query = query.eq("action", filterAction);
     const { data, error } = await query;

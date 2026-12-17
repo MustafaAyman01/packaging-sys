@@ -37,7 +37,8 @@ import {
 import { generateId, today } from "../utils/format";
 import { ErpQuickJump } from "../components/ErpQuickJump";
 import { ReadOnlyGuard } from "../components/ReadOnlyGuard";
-import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES } from "../utils/permissions";
+import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES, PAGE_ROLES } from "../utils/permissions";
+import { ROLE_LABELS } from "../constants/labels";
 import { applyStockDeltaLocal } from "../utils/stock";
 import { t, LANG_STORAGE_KEY } from "../i18n";
 
@@ -88,7 +89,7 @@ export function App({ features, session, profile, trialEndsAt }) {
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudError, setCloudError] = useState(null);
   useEffect(() => {
-    if (SUPABASE_ENABLED && profile) {
+    if (profile) {
       sb.from("organizations")
         .select(
           "id,name,name_ar,logo_url,address,phone,whatsapp_phone,tax_number,show_address_on_invoice,show_phone_on_invoice,show_whatsapp_on_invoice,show_tax_number_on_invoice,max_total_payables"
@@ -467,119 +468,119 @@ export function App({ features, session, profile, trialEndsAt }) {
       icon: "📊",
       group: "main",
       feature: "core",
-      roles: ["owner", "admin"],
+      roles: PAGE_ROLES.dashboard,
     },
     {
       id: "pos",
       icon: "🛒",
       group: "sales",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "sales"],
+      roles: PAGE_ROLES.pos,
     },
     {
       id: "invoices",
       icon: "📄",
       group: "sales",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "sales"],
+      roles: PAGE_ROLES.invoices,
     },
     {
       id: "clients",
       icon: "👥",
       group: "sales",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "sales"],
+      roles: PAGE_ROLES.clients,
     },
     {
       id: "products",
       icon: "👕",
       group: "inventory",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "sales", "warehouse"],
+      roles: PAGE_ROLES.products,
     },
     {
       id: "stock",
       icon: "🔄",
       group: "inventory",
       feature: "core",
-      roles: ["owner", "admin", "warehouse"],
+      roles: PAGE_ROLES.stock,
     },
     {
       id: "manufacturing_orders",
       icon: "🏗️",
       group: "inventory",
       feature: "manufacturing",
-      roles: ["owner", "admin", "warehouse"],
+      roles: PAGE_ROLES.manufacturing_orders,
     },
     {
       id: "suppliers",
       icon: "🏭",
       group: "purchasing",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "warehouse"],
+      roles: PAGE_ROLES.suppliers,
     },
     {
       id: "payments",
       icon: "💰",
       group: "accounts",
       feature: "core",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.payments,
     },
     {
       id: "cash_vouchers",
       icon: "🧾",
       group: "accounts",
       feature: "cash_vouchers",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.cash_vouchers,
     },
     {
       id: "cash_register",
       icon: "🗄️",
       group: "accounts",
       feature: "core",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.cash_register,
     },
     {
       id: "expenses",
       icon: "💸",
       group: "accounts",
       feature: "core",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.expenses,
     },
     {
       id: "hr",
       icon: "🪪",
       group: "hr",
       feature: "hr",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.hr,
     },
     {
       id: "csv_import",
       icon: "📥",
       group: "data",
       feature: "csv_import",
-      roles: ["owner", "admin"],
+      roles: PAGE_ROLES.csv_import,
     },
     {
       id: "reports",
       icon: "📈",
       group: "reports",
       feature: "reports_advanced",
-      roles: ["owner", "admin", "accountant"],
+      roles: PAGE_ROLES.reports,
     },
     {
       id: "activity_log",
       icon: "📋",
       group: "settings",
       feature: "core",
-      roles: ["owner", "admin"],
+      roles: PAGE_ROLES.activity_log,
     },
     {
       id: "settings",
       icon: "⚙️",
       group: "settings",
       feature: "core",
-      roles: ["owner", "admin", "accountant", "sales", "warehouse", "staff"],
+      roles: PAGE_ROLES.settings,
     },
   ];
   const myRole = profile?.role || "owner";
@@ -710,13 +711,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     hr: <HR data={data} update={update} toast={toast} org={org} lang={lang} />,
     csv_import: <CsvImport data={data} update={update} toast={toast} lang={lang} />,
     reports: <Reports data={data} getStockQty={getStockQty} org={org} lang={lang} />,
-    settings: SUPABASE_ENABLED ? (
-      <Settings profile={profile} toast={toast} lang={lang} navItemsAll={navItemsAll} />
-    ) : (
-      <div className="card">
-        <div className="card-body">الإعدادات متاحة فقط عند تفعيل Supabase.</div>
-      </div>
-    ),
+    settings: <Settings profile={profile} toast={toast} lang={lang} navItemsAll={navItemsAll} />,
     activity_log: <ActivityLog profile={profile} toast={toast} lang={lang} />,
   };
   if (!cloudReady) {
@@ -921,7 +916,6 @@ export function App({ features, session, profile, trialEndsAt }) {
                     cursor: "pointer",
                     fontSize: 13,
                     fontFamily: "inherit",
-                    transition: "all .15s",
                   }}
                   onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
                   onMouseOut={(e) => (e.currentTarget.style.background = "none")}
@@ -942,7 +936,6 @@ export function App({ features, session, profile, trialEndsAt }) {
                     cursor: "pointer",
                     fontSize: 13,
                     fontFamily: "inherit",
-                    transition: "all .15s",
                   }}
                   onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
                   onMouseOut={(e) => (e.currentTarget.style.background = "none")}
@@ -964,7 +957,6 @@ export function App({ features, session, profile, trialEndsAt }) {
                       cursor: "pointer",
                       fontSize: 13,
                       fontFamily: "inherit",
-                      transition: "all .15s",
                     }}
                     onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
                     onMouseOut={(e) => (e.currentTarget.style.background = "none")}
@@ -987,7 +979,6 @@ export function App({ features, session, profile, trialEndsAt }) {
                       cursor: "pointer",
                       fontSize: 13,
                       fontFamily: "inherit",
-                      transition: "all .15s",
                       fontWeight: 700,
                     }}
                     onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
@@ -1067,16 +1058,7 @@ export function App({ features, session, profile, trialEndsAt }) {
                       background: "var(--green)",
                     }}
                   />
-                  {profile.full_name} (
-                  {{
-                    owner: "مالك",
-                    admin: "مدير",
-                    accountant: "محاسب",
-                    sales: "مبيعات",
-                    warehouse: "مخزن",
-                    staff: "موظف",
-                  }[profile.role] || profile.role}
-                  )
+                  {profile.full_name} ({ROLE_LABELS[profile.role] || profile.role})
                 </span>
               )}
               {trialEndsAt &&
@@ -1103,9 +1085,9 @@ export function App({ features, session, profile, trialEndsAt }) {
                     </span>
                   );
                 })()}
-              {session && SUPABASE_ENABLED && (
+              {session && (
                 <button className="btn btn-secondary btn-sm" onClick={() => sb.auth.signOut()}>
-                  تسجيل الخروج
+                  تبديل المستخدم / خروج
                 </button>
               )}
               {lastSaved && <span className="save-badge">💾 محفوظ {lastSaved}</span>}

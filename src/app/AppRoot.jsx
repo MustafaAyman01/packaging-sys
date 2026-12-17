@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { sb, SUPABASE_ENABLED, DEFAULT_FEATURES } from "../services/supabaseClient";
 import { App } from "./App";
+import { LocalRoot } from "../auth/local/LocalRoot";
 import { SplashScreen } from "../components/SplashScreen";
 import { Login } from "../auth/Login";
 import { NoAccess } from "../auth/NoAccess";
@@ -107,7 +108,7 @@ export function AppRoot() {
   const isTrialExpired = trialEndsAt && new Date(trialEndsAt) < new Date();
 
   if (isInviteMode && SUPABASE_ENABLED) return <RedeemInvite />;
-  if (!SUPABASE_ENABLED) return <App features={DEFAULT_FEATURES} session={null} profile={null} />;
+  if (!SUPABASE_ENABLED) return <LocalRoot />;
   if (session === undefined) return <LoadingScreen />;
   if (!session) return <Login onLogin={setSession} />;
   if (profile === undefined) return <LoadingScreen />;

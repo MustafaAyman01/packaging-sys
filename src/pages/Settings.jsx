@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from "../services/supabaseClient";
+import { sb, DEFAULT_FEATURES } from "../services/supabaseClient";
+import { ASSIGNABLE_ROLES } from "../db/local/auth";
 import { ROLE_LABELS } from "../constants/labels";
 import {
   ACCESS_NONE,
@@ -35,12 +36,24 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
-  const [newUserRole, setNewUserRole] = useState("staff");
+  const [newUserRole, setNewUserRole] = useState("cashier");
   const [addingUser, setAddingUser] = useState(false);
   const [myName, setMyName] = useState(profile?.full_name || "");
   const canManage = profile && (profile.role === "owner" || profile.role === "admin");
+  const isOwner = profile?.role === "owner";
+  const roleOptions = isOwner ? ["owner", ...ASSIGNABLE_ROLES] : ASSIGNABLE_ROLES;
+  const canEdit = (m) => m.id !== profile.id && (isOwner || m.role !== "owner");
+  const [flags, setFlags] = useState(DEFAULT_FEATURES);
+  const [resetMember, setResetMember] = useState(null);
+  const [resetSecret, setResetSecret] = useState("");
+  const [currentSecret, setCurrentSecret] = useState("");
+  const [nextSecret, setNextSecret] = useState("");
   const loadAll = async () => {
-    setLoading(true);
+    const flagsRes = await sb.from("feature_flags").select("*");
+    setFlags({
+      ...DEFAULT_FEATURES,
+      ...Object.fromEntries((flagsRes.data || []).map((f) => [f.feature_key, f.enabled])),
+    });
     const [orgRes, profsRes] = await Promise.all([
       sb.from("organizations").select("*").eq("id", profile.org_id).single(),
       sb.from("profiles").select("*").eq("org_id", profile.org_id).order("created_at"),
@@ -114,7 +127,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
         setSaving(false);
         return;
       }
-      toast("تم حفظ بيانات الشركة ✓ — حدّث الصفحة لتظهر في كل النظام");
+      toast("تم حفظ بيانات الشركة ✓");
       await loadAll();
     } catch (e) {
       console.error("saveOrg exception:", e);
@@ -127,32 +140,16 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
       toast("من فضلك اكمل كل الحقول");
       return;
     }
-    if (newUserPassword.length < 6) {
-      toast("كلمة المرور لازم تكون 6 أحرف على الأقل");
-      return;
-    }
     setAddingUser(true);
     try {
-      const {
-        data: { session },
-      } = await sb.auth.getSession();
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-user`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: SUPABASE_ANON_KEY,
-        },
-        body: JSON.stringify({
-          full_name: newUserName.trim(),
-          email: newUserEmail.trim(),
-          password: newUserPassword,
-          role: newUserRole,
-        }),
+      const { error } = await sb.rpc("create_member", {
+        full_name: newUserName,
+        email: newUserEmail,
+        password: newUserPassword,
+        role: newUserRole,
       });
-      const result = await res.json();
-      if (!res.ok || result.error) {
-        toast("خطأ: " + (result.error || "فشل إنشاء الحساب"));
+      if (error) {
+        toast("خطأ: " + error.message);
         setAddingUser(false);
         return;
       }
@@ -160,7 +157,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
       setNewUserName("");
       setNewUserEmail("");
       setNewUserPassword("");
-      setNewUserRole("staff");
+      setNewUserRole("cashier");
       await loadAll();
     } catch (e) {
       toast("خطأ غير متوقع: " + (e.message || String(e)));
@@ -237,17 +234,43 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
       toast("الاسم مطلوب");
       return;
     }
-    const { error } = await sb
-      .from("profiles")
-      .update({
-        full_name: myName.trim(),
-      })
-      .eq("id", profile.id);
+    const { error } = await sb.rpc("update_own_name", { p_full_name: myName });
     if (error) {
       toast("خطأ: " + error.message);
       return;
     }
-    toast("تم حفظ بياناتك ✓ — حدّث الصفحة");
+    toast("تم حفظ بياناتك ✓");
+  };
+  const changeSecret = async () => {
+    const { error } = await sb.rpc("change_own_secret", { p_current: currentSecret, p_password: nextSecret });
+    if (error) {
+      toast("خطأ: " + error.message);
+      return;
+    }
+    setCurrentSecret("");
+    setNextSecret("");
+    toast("تم تغيير كلمة المرور ✓");
+  };
+  const saveResetSecret = async () => {
+    const { error } = await sb.rpc("reset_member_secret", {
+      p_profile_id: resetMember.id,
+      p_password: resetSecret,
+    });
+    if (error) {
+      toast("خطأ: " + error.message);
+      return;
+    }
+    setResetMember(null);
+    setResetSecret("");
+    toast("تم تعيين كلمة المرور الجديدة ✓");
+  };
+  const toggleFeature = async (key, enabled) => {
+    const { error } = await sb.rpc("set_feature_flag", { p_feature_key: key, p_enabled: enabled });
+    if (error) {
+      toast("خطأ: " + error.message);
+      return;
+    }
+    loadAll();
   };
   if (loading)
     return (
@@ -266,6 +289,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
         {canManage && (
           <div className={`tab${tab === "team" ? " active" : ""}`} onClick={() => setTab("team")}>
             المستخدمون والصلاحيات
+          </div>
+        )}
+        {isOwner && (
+          <div className={`tab${tab === "features" ? " active" : ""}`} onClick={() => setTab("features")}>
+            خصائص النظام
           </div>
         )}
         <div className={`tab${tab === "profile" ? " active" : ""}`} onClick={() => setTab("profile")}>
@@ -475,33 +503,32 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                   />
                 </div>
                 <div className="form-group">
-                  <label>البريد الإلكتروني *</label>
+                  <label>اسم المستخدم أو البريد *</label>
                   <input
-                    type="email"
                     value={newUserEmail}
                     onChange={(e) => setNewUserEmail(e.target.value)}
-                    placeholder="user@example.com"
+                    placeholder="ahmed أو user@example.com"
                   />
                 </div>
               </div>
               <div className="form-row form-row-2">
                 <div className="form-group">
-                  <label>كلمة المرور *</label>
+                  <label>كلمة المرور أو PIN *</label>
                   <input
                     type="password"
                     value={newUserPassword}
                     onChange={(e) => setNewUserPassword(e.target.value)}
-                    placeholder="على الأقل 6 أحرف"
+                    placeholder="PIN من 4 أرقام أو 6 أحرف"
                   />
                 </div>
                 <div className="form-group">
                   <label>الدور / الصلاحية</label>
                   <select value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)}>
-                    <option value="admin">مدير</option>
-                    <option value="accountant">محاسب</option>
-                    <option value="sales">مبيعات</option>
-                    <option value="warehouse">مخزن</option>
-                    <option value="staff">موظف</option>
+                    {roleOptions.map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -546,7 +573,7 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                     </td>
                     <td>{m.email}</td>
                     <td>
-                      {m.id === profile.id || m.role === "owner" ? (
+                      {!canEdit(m) ? (
                         <span className="tag">{ROLE_LABELS[m.role]}</span>
                       ) : (
                         <select
@@ -557,11 +584,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                             width: 120,
                           }}
                         >
-                          <option value="admin">مدير</option>
-                          <option value="accountant">محاسب</option>
-                          <option value="sales">مبيعات</option>
-                          <option value="warehouse">مخزن</option>
-                          <option value="staff">موظف</option>
+                          {roleOptions.map((r) => (
+                            <option key={r} value={r}>
+                              {ROLE_LABELS[r]}
+                            </option>
+                          ))}
                         </select>
                       )}
                     </td>
@@ -584,17 +611,22 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                           flexWrap: "wrap",
                         }}
                       >
-                        {m.id !== profile.id && m.role !== "owner" && (
+                        {canEdit(m) && m.role !== "owner" && (
                           <button className="btn btn-secondary btn-sm" onClick={() => openPermissions(m)}>
                             🔐 الصلاحيات
                           </button>
                         )}
-                        {m.id !== profile.id && m.role !== "owner" && m.is_active && (
+                        {canEdit(m) && (
+                          <button className="btn btn-secondary btn-sm" onClick={() => setResetMember(m)}>
+                            🔑 إعادة تعيين
+                          </button>
+                        )}
+                        {canEdit(m) && m.is_active && (
                           <button className="btn btn-danger btn-sm" onClick={() => deactivate(m.id)}>
                             تعطيل
                           </button>
                         )}
-                        {m.id !== profile.id && m.role !== "owner" && !m.is_active && (
+                        {canEdit(m) && !m.is_active && (
                           <button className="btn btn-success btn-sm" onClick={() => reactivate(m.id)}>
                             إعادة تفعيل
                           </button>
@@ -639,6 +671,72 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
               }}
             >
               <button className="btn btn-primary" onClick={saveMyProfile}>
+                {t("actions", "save", lang)}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {tab === "profile" && (
+        <div className="card" style={{ marginTop: 20 }}>
+          <div className="card-header">
+            <span className="card-title">تغيير كلمة المرور / PIN</span>
+          </div>
+          <div className="card-body">
+            <div className="form-row form-row-2">
+              <div className="form-group">
+                <label>الحالية</label>
+                <input type="password" value={currentSecret} onChange={(e) => setCurrentSecret(e.target.value)} />
+              </div>
+              <div className="form-group">
+                <label>الجديدة</label>
+                <input type="password" value={nextSecret} onChange={(e) => setNextSecret(e.target.value)} />
+              </div>
+            </div>
+            <button className="btn btn-primary" onClick={changeSecret}>
+              حفظ
+            </button>
+          </div>
+        </div>
+      )}
+      {tab === "features" && isOwner && (
+        <div className="card">
+          <div className="card-header">
+            <span className="card-title">خصائص النظام</span>
+          </div>
+          <div className="card-body">
+            {[
+              ["manufacturing", "أوامر التصنيع"],
+              ["hr", "الموظفين"],
+              ["cash_vouchers", "سندات القبض والصرف"],
+              ["csv_import", "استيراد CSV"],
+              ["reports_advanced", "التقارير"],
+            ].map(([key, label]) => (
+              <label key={key} style={{ display: "flex", gap: 8, padding: "6px 0" }}>
+                <input type="checkbox" checked={!!flags[key]} onChange={(e) => toggleFeature(key, e.target.checked)} />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      {resetMember && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <span className="modal-title">🔑 {resetMember.full_name}</span>
+              <button className="close-btn" onClick={() => setResetMember(null)}>
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="form-group">
+                <label>كلمة المرور أو PIN الجديد</label>
+                <input type="password" value={resetSecret} onChange={(e) => setResetSecret(e.target.value)} />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-primary" onClick={saveResetSecret}>
                 {t("actions", "save", lang)}
               </button>
             </div>

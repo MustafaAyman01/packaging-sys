@@ -1,9 +1,10 @@
 import Dexie from "dexie";
-import { DB_NAME, STORES } from "./schema.js";
+import { AUTH_STORES, DB_NAME, STORES } from "./schema.js";
 
 export function createDatabase(name = DB_NAME) {
   const db = new Dexie(name);
   db.version(1).stores(STORES);
+  db.version(2).stores(AUTH_STORES);
 
   db.cash_sessions.hook("creating", (_key, row) => {
     if (row.status === "open") row.open_key = "open";

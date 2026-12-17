@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { sb } from "../../services/supabaseClient";
+import { AuthLayout, Field } from "./AuthLayout";
+
+const EMPTY = { org: "", phone: "", address: "", full_name: "", email: "", password: "", confirm: "" };
+
+export function FirstRunSetup() {
+  const [form, setForm] = useState(EMPTY);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const field = (key, label, type = "text", autoComplete = "off") => (
+    <Field
+      id={`setup-${key}`}
+      label={label}
+      type={type}
+      autoComplete={autoComplete}
+      value={form[key]}
+      onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+    />
+  );
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (form.password !== form.confirm) return setError("تأكيد كلمة المرور غير مطابق");
+    setSaving(true);
+    try {
+      await sb.auth.setupOwner({
+        organization: { name: form.org, phone: form.phone, address: form.address },
+        owner: form,
+      });
+    } catch (e) {
+      setError(e.message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <AuthLayout title="إعداد النظام لأول مرة" subtitle="بيانات المنشأة وحساب المالك">
+      <form onSubmit={submit}>
+        {field("org", "اسم المنشأة *")}
+        {field("phone", "التليفون", "tel")}
+        {field("address", "العنوان")}
+        {field("full_name", "اسم المالك *", "text", "name")}
+        {field("email", "اسم المستخدم أو البريد *", "text", "username")}
+        {field("password", "كلمة المرور أو PIN *", "password", "new-password")}
+        {field("confirm", "تأكيد كلمة المرور *", "password", "new-password")}
+        {error && (
+          <div className="alert alert-danger login-alert" role="alert">
+            {error}
+          </div>
+        )}
+        <button className="btn btn-primary btn-lg btn-block login-submit" disabled={saving}>
+          {saving ? "جاري الإعداد..." : "إنشاء الحساب والبدء"}
+        </button>
+      </form>
+    </AuthLayout>
+  );
+}
