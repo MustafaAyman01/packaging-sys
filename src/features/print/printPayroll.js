@@ -1,3 +1,4 @@
+import { printFontLink } from "./printFonts";
 import { fc, fd, today } from "../../utils/format";
 import { esc } from "./escape";
 
@@ -22,7 +23,7 @@ export function printPayrollSheet(month, payments, employees, org) {
   const w = window.open("", "_blank");
   w.document.write(`<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>كشف مرتبات ${esc(month)}</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+${printFontLink()}
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;background:#fff;color:#1a1814;font-size:12.5px;padding:12mm}

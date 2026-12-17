@@ -106,7 +106,7 @@ export function AppRoot() {
 
   const isTrialExpired = trialEndsAt && new Date(trialEndsAt) < new Date();
 
-  if (isInviteMode) return <RedeemInvite />;
+  if (isInviteMode && SUPABASE_ENABLED) return <RedeemInvite />;
   if (!SUPABASE_ENABLED) return <App features={DEFAULT_FEATURES} session={null} profile={null} />;
   if (session === undefined) return <LoadingScreen />;
   if (!session) return <Login onLogin={setSession} />;
