@@ -23,6 +23,9 @@ export const SNAPSHOT_TABLES = [
   "cash_vouchers",
   "advances",
   "penalties",
+  "cash_sessions",
+  "held_sales",
+  "activity_log",
 ];
 
 function clean(table, row) {

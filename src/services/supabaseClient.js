@@ -1,7 +1,10 @@
+import { db } from "../db/index.js";
+import { createLocalBackend } from "../db/local/backend.js";
+
 export const SUPABASE_URL = undefined;
 export const SUPABASE_ANON_KEY = undefined;
 export const SUPABASE_ENABLED = false;
-export const sb = null;
+export const sb = createLocalBackend(db);
 
 export const DEFAULT_FEATURES = {
   core: true,

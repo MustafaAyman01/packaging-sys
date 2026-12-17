@@ -19,7 +19,9 @@ import { Reports } from "../pages/Reports";
 import { Settings } from "../pages/Settings";
 import { ActivityLog } from "../pages/ActivityLog";
 import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
-import { loadData, saveData } from "../services/storage";
+import { loadData } from "../services/storage";
+import { db, localStore } from "../db";
+import { adjustStock, applyChanges, initLocalData, normalizeSnapshot } from "../db/local/data";
 import { EMPTY_DATA_TEMPLATE } from "../constants/emptyDataTemplate";
 import { INITIAL_DATA } from "../constants/initialData";
 import {
@@ -47,7 +49,9 @@ const UI_THEMES = [
 const UI_THEME_ATTR = { dark: "dark", erp: "light", modern: "modern" };
 
 export function App({ features, session, profile, trialEndsAt }) {
-  const [data, setData] = useState(SUPABASE_ENABLED ? EMPTY_DATA_TEMPLATE : loadData);
+  const [data, setData] = useState(EMPTY_DATA_TEMPLATE);
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const [page, setPage] = useState("dashboard");
   const [toastMsg, setToastMsg] = useState(null);
   const [lastSaved, setLastSaved] = useState(null);
@@ -81,7 +85,7 @@ export function App({ features, session, profile, trialEndsAt }) {
     setLang(next);
     localStorage.setItem(LANG_STORAGE_KEY, next);
   };
-  const [cloudReady, setCloudReady] = useState(!SUPABASE_ENABLED);
+  const [cloudReady, setCloudReady] = useState(false);
   const [cloudError, setCloudError] = useState(null);
   useEffect(() => {
     if (SUPABASE_ENABLED && profile) {
@@ -150,8 +154,38 @@ export function App({ features, session, profile, trialEndsAt }) {
     setCloudReady(false);
     setCloudRetryKey((k) => k + 1);
   };
+  const reloadLocal = async () => {
+    const snapshot = await localStore.exportSnapshot();
+    dataRef.current = snapshot;
+    setData(snapshot);
+    setLastSaved(new Date().toLocaleTimeString("en-EG"));
+  };
+  const persistLocal = (work) =>
+    work
+      .then(() => [])
+      .catch((e) => {
+        setToastMsg(`⚠️ ${e.message}`);
+        return [{ table: "local", op: "write", message: e.message }];
+      })
+      .then(async (errors) => {
+        await reloadLocal();
+        return errors;
+      });
+  useEffect(() => {
+    if (SUPABASE_ENABLED) return;
+    initLocalData(db, loadData)
+      .then((snapshot) => {
+        setData(snapshot);
+        setCloudReady(true);
+      })
+      .catch((e) => {
+        console.error("local data load failed", e);
+        setCloudError(`تعذّر فتح قاعدة البيانات المحلية: ${e.message}`);
+      });
+  }, []);
   const refreshCloudDataSilently = async (spec) => {
-    if (!SUPABASE_ENABLED || !profile) return;
+    if (!SUPABASE_ENABLED) return reloadLocal();
+    if (!profile) return;
     try {
       if (!spec) {
         const cloud = await fetchCloudData(profile.org_id);
@@ -171,12 +205,6 @@ export function App({ features, session, profile, trialEndsAt }) {
     }
   };
 
-  useEffect(() => {
-    if (!SUPABASE_ENABLED) {
-      saveData(data);
-      setLastSaved(new Date().toLocaleTimeString("en-EG"));
-    }
-  }, [data]);
   const toast = (msg) => {
     setToastMsg(msg);
   };
@@ -187,6 +215,12 @@ export function App({ features, session, profile, trialEndsAt }) {
         const message = "وضع المشاهدة فقط — مش مسموح بالتعديل في الشاشة دي";
         setToastMsg("👁️ " + message);
         return Promise.resolve([{ table: key, op: "blocked", message }]);
+      }
+      if (!SUPABASE_ENABLED) {
+        const previous = dataRef.current[key] || [];
+        dataRef.current = { ...dataRef.current, [key]: items };
+        setData(dataRef.current);
+        return persistLocal(applyChanges(db, key, previous, items));
       }
       let oldItemsCaptured = [];
       setData((d) => {
@@ -239,7 +273,8 @@ export function App({ features, session, profile, trialEndsAt }) {
       setToastMsg("👁️ وضع المشاهدة فقط — مش مسموح بتعديل المخزون");
       return;
     }
-    if (!SUPABASE_ENABLED || !profile || !cloudReady) return updateStockLegacy(pid, delta);
+    if (!SUPABASE_ENABLED) return persistLocal(adjustStock(db, pid, delta));
+    if (!profile || !cloudReady) return updateStockLegacy(pid, delta);
     setData((d) => ({ ...d, stock_levels: applyStockDeltaLocal(d.stock_levels, pid, delta, generateId) }));
     stockPendingRef.current += 1;
     const finish = () => {
@@ -340,8 +375,9 @@ export function App({ features, session, profile, trialEndsAt }) {
       return;
     }
     if (confirm("هتمسح كل البيانات وترجع للبيانات التجريبية؟")) {
-      setData(INITIAL_DATA);
-      toast("تم إعادة ضبط البيانات");
+      persistLocal(localStore.importSnapshot(normalizeSnapshot(INITIAL_DATA))).then((errors) => {
+        if (!errors.length) toast("تم إعادة ضبط البيانات");
+      });
     }
   };
   const EMPTY_DATA = EMPTY_DATA_TEMPLATE;
@@ -366,7 +402,8 @@ export function App({ features, session, profile, trialEndsAt }) {
             return;
           }
         }
-        setData(EMPTY_DATA);
+        if (SUPABASE_ENABLED) setData(EMPTY_DATA);
+        else if ((await persistLocal(localStore.importSnapshot(EMPTY_DATA))).length) return;
         toast("تم تصفير البيانات بالكامل");
       }
     }
@@ -411,7 +448,8 @@ export function App({ features, session, profile, trialEndsAt }) {
               ...cloud,
             }));
           } else {
-            setData(d);
+            await localStore.importSnapshot(normalizeSnapshot({ ...EMPTY_DATA, ...d }));
+            await reloadLocal();
           }
           toast("تم استيراد البيانات ✓");
         } catch (err) {
@@ -679,13 +717,7 @@ export function App({ features, session, profile, trialEndsAt }) {
         <div className="card-body">الإعدادات متاحة فقط عند تفعيل Supabase.</div>
       </div>
     ),
-    activity_log: SUPABASE_ENABLED ? (
-      <ActivityLog profile={profile} toast={toast} lang={lang} />
-    ) : (
-      <div className="card">
-        <div className="card-body">سجل الأنشطة متاح فقط عند تفعيل Supabase.</div>
-      </div>
-    ),
+    activity_log: <ActivityLog profile={profile} toast={toast} lang={lang} />,
   };
   if (!cloudReady) {
     return <SplashScreen />;

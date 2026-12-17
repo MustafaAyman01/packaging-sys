@@ -7,7 +7,7 @@ import { PrintSizeModal } from "../components/PrintSizeModal";
 import { generateId, fc, fd, today, round2, nextSequenceNumber } from "../utils/format";
 import { STATUS_LABELS, TYPE_LABELS, PAYMENT_METHODS } from "../constants/labels";
 import { fetchNextInvoiceNumber } from "../services/sync";
-import { sb } from "../services/supabaseClient";
+import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 import { t } from "../i18n";
 import { getPartyBalance } from "../utils/balance";
 import { remainingQtys, hasReturns, computeReturn } from "../utils/returns";
@@ -399,7 +399,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
         if (error) throw error;
         if (result?.status === "already_applied") toast("تم حفظ هذه الفاتورة مسبقًا ✓");
       }
-      if (form.type === "purchase") await syncCostPrices(pricedItems, invoiceId, form.invoice_date);
+      if (form.type === "purchase" && SUPABASE_ENABLED) await syncCostPrices(pricedItems, invoiceId, form.invoice_date);
       setShowModal(false);
       toast(isEdit ? "تم تحديث الفاتورة ✓" : "تم حفظ الفاتورة ✓");
       refreshData &&
@@ -671,6 +671,20 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
 
   const changeStatus = async (inv, newStatus) => {
     if (newStatus === "cancelled" && !confirm("هتلغي الفاتورة؟ ده هيرجع المخزون.")) return;
+    if (!SUPABASE_ENABLED) {
+      const { error } = await sb.rpc("set_invoice_status_with_effects", {
+        p_invoice_id: inv.id,
+        p_status: newStatus,
+      });
+      if (error) {
+        toast(`⚠️ ${error.message}`);
+        return;
+      }
+      await refreshData();
+      setViewInv((v) => (v ? { ...v, status: newStatus } : null));
+      toast("تم تغيير الحالة ✓");
+      return;
+    }
     const errors = await update(
       "invoices",
       data.invoices.map((i) => {

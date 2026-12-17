@@ -13,11 +13,11 @@ export function ActivityLog({ profile, toast, lang }) {
     let query = sb
       .from("activity_log")
       .select("id, action, table_name, record_id, details, created_at, profiles(full_name)")
-      .eq("org_id", profile.org_id)
       .order("created_at", {
         ascending: false,
       })
       .limit(200);
+    if (profile) query = query.eq("org_id", profile.org_id);
     if (filterTable) query = query.eq("table_name", filterTable);
     if (filterAction) query = query.eq("action", filterAction);
     const { data, error } = await query;

@@ -23,6 +23,7 @@ export const PAYMENT_METHODS = {
   instapay: "إنستاباي",
   bank_transfer: "تحويل بنكي",
   check: "شيك",
+  card: "بطاقة",
   other: "أخرى",
 };
 
