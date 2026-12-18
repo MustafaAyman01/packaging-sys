@@ -1,19 +1,9 @@
-import { STORAGE_KEY } from "../constants/emptyDataTemplate";
-import { INITIAL_DATA } from "../constants/initialData";
+import { EMPTY_DATA_TEMPLATE, STORAGE_KEY } from "../constants/emptyDataTemplate";
 
 export function loadData() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return { ...INITIAL_DATA, ...parsed };
-    }
+    if (saved) return { ...EMPTY_DATA_TEMPLATE, ...JSON.parse(saved) };
   } catch (e) {}
-  return INITIAL_DATA;
-}
-
-export function saveData(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch (e) {}
+  return EMPTY_DATA_TEMPLATE;
 }

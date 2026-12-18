@@ -1,4 +1,5 @@
 import { hashSecret, verifySecret } from "../../auth/local/crypto.js";
+import { createRecoveryCode, normalizeRecoveryCode } from "../../auth/local/recovery.js";
 import { permsToMap } from "../../utils/permissions.js";
 import { fail, logActivity, newId, now, setActor } from "./shared.js";
 
@@ -30,6 +31,7 @@ export function createAuth(db, storage) {
   const listeners = new Set();
   let userId = storage?.getItem(SESSION_KEY) || null;
   setActor(userId);
+  let pendingRecovery = null;
 
   const emit = () => listeners.forEach((listener) => listener());
 
@@ -103,6 +105,8 @@ export function createAuth(db, storage) {
     if (!String(organization?.name || "").trim()) fail("اسم المنشأة مطلوب");
     checkAccount(owner);
     const credential = await hashSecret(owner.password);
+    const code = createRecoveryCode();
+    credential.recovery = await hashSecret(normalizeRecoveryCode(code));
     const profile = await write(async () => {
       if (await hasOwner()) fail("تم إعداد النظام بالفعل");
       const current = (await db.organizations.toArray())[0];
@@ -121,6 +125,7 @@ export function createAuth(db, storage) {
       await addAccount(row, credential);
       return row;
     });
+    pendingRecovery = code;
     setUser(profile.id);
     return profile;
   };
@@ -147,7 +152,55 @@ export function createAuth(db, storage) {
     return { data: { session: { user: { id: profile.id } } }, error: null };
   };
 
+  const checkOwnSecret = async (me, password) => {
+    const stored = await db.credentials.get(me.id);
+    if (!(await verifySecret(String(password || ""), stored))) fail("كلمة المرور الحالية غير صحيحة");
+  };
+
+  const recoverOwner = async ({ email, code, password }) => {
+    const invalid = "اسم المستخدم أو كود الاسترجاع غير صحيح";
+    const profile = await db.profiles.where("email").equals(normalizeLogin(email)).first();
+    const stored = profile && (await db.credentials.get(profile.id));
+    if (!stored?.recovery || profile.role !== "owner" || !profile.is_active) fail(invalid);
+    if (stored.recovery_locked_until > Date.now()) fail("محاولات كثيرة خاطئة — استنى دقيقة وحاول تاني");
+    checkSecret(password);
+    if (!(await verifySecret(normalizeRecoveryCode(code), stored.recovery))) {
+      const failed = (stored.recovery_failed || 0) + 1;
+      await db.credentials.update(profile.id, {
+        recovery_failed: failed % MAX_ATTEMPTS,
+        recovery_locked_until: failed >= MAX_ATTEMPTS ? Date.now() + LOCK_MS : 0,
+      });
+      fail(invalid);
+    }
+    const next = createRecoveryCode();
+    const credential = await hashSecret(password);
+    const recovery = await hashSecret(normalizeRecoveryCode(next));
+    await write(async () => {
+      const current = await db.credentials.get(profile.id);
+      if (current.recovery?.hash !== stored.recovery.hash) fail(invalid);
+      await db.credentials.put({ user_id: profile.id, ...credential, recovery, failed: 0, locked_until: 0 });
+      await logActivity(db, "update", "profiles", profile.id, profile.full_name);
+    });
+    pendingRecovery = next;
+    setUser(profile.id);
+  };
+
   const procedures = {
+    verify_owner_secret: async ({ p_password }) => {
+      const me = await actor();
+      if (me.role !== "owner") fail("هذه العملية متاحة للمالك فقط");
+      await checkOwnSecret(me, p_password);
+    },
+    regenerate_recovery_code: async ({ p_password }) => {
+      const me = await actor();
+      if (me.role !== "owner") fail("هذه العملية متاحة للمالك فقط");
+      await checkOwnSecret(me, p_password);
+      const code = createRecoveryCode();
+      const recovery = await hashSecret(normalizeRecoveryCode(code));
+      await db.credentials.update(me.id, { recovery, recovery_failed: 0, recovery_locked_until: 0 });
+      pendingRecovery = code;
+      emit();
+    },
     create_member: async (args) => {
       assertRole(await manager(), args.role);
       checkAccount(args);
@@ -177,7 +230,7 @@ export function createAuth(db, storage) {
       const credential = await hashSecret(p_password);
       await write(async () => {
         const member = await target(await manager(), p_profile_id);
-        await db.credentials.put({ user_id: member.id, ...credential, failed: 0, locked_until: 0 });
+        await db.credentials.update(member.id, { ...credential, failed: 0, locked_until: 0 });
         await logActivity(db, "update", "profiles", member.id, member.full_name);
       });
     },
@@ -187,7 +240,7 @@ export function createAuth(db, storage) {
       if (!(await verifySecret(String(p_current || ""), stored))) fail("كلمة المرور الحالية غير صحيحة");
       checkSecret(p_password);
       const credential = await hashSecret(p_password);
-      await db.credentials.put({ user_id: me.id, ...credential, failed: 0, locked_until: 0 });
+      await db.credentials.update(me.id, { ...credential, failed: 0, locked_until: 0 });
     },
     update_own_name: ({ p_full_name }) =>
       write(async () => {
@@ -230,7 +283,14 @@ export function createAuth(db, storage) {
     actor,
     procedures,
     signInWithPassword,
+    recoverOwner,
+    pendingRecovery: () => pendingRecovery,
+    acknowledgeRecovery: () => {
+      pendingRecovery = null;
+      emit();
+    },
     signOut: async () => {
+      pendingRecovery = null;
       setUser(null);
       return { error: null };
     },

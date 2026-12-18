@@ -3,6 +3,7 @@ import { ROLE_LABELS } from "../../constants/labels";
 import { db } from "../../db";
 import { sb } from "../../services/supabaseClient";
 import { AuthLayout, Field } from "./AuthLayout";
+import { RecoverAccount } from "./RecoveryScreens";
 
 export function LocalLogin() {
   const [users, setUsers] = useState([]);
@@ -10,6 +11,7 @@ export function LocalLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     db.profiles.toArray().then((rows) => setUsers(rows.filter((u) => u.is_active)));
@@ -25,6 +27,8 @@ export function LocalLogin() {
       setLoading(false);
     }
   };
+
+  if (recovering) return <RecoverAccount onBack={() => setRecovering(false)} />;
 
   return (
     <AuthLayout title="تسجيل الدخول" subtitle="اختر المستخدم أو اكتب اسمه">
@@ -70,6 +74,9 @@ export function LocalLogin() {
         )}
         <button className="btn btn-primary btn-lg btn-block login-submit" disabled={loading}>
           {loading ? "جاري التحقق..." : "دخول"}
+        </button>
+        <button type="button" className="btn btn-secondary btn-block" onClick={() => setRecovering(true)}>
+          المالك نسي كلمة المرور؟
         </button>
       </form>
     </AuthLayout>

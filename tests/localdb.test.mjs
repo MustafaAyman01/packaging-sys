@@ -4,7 +4,14 @@ import assert from "node:assert/strict";
 import { createDatabase } from "../src/db/database.js";
 import { createRepository } from "../src/db/repository.js";
 import { AUTH_STORES, STORES } from "../src/db/schema.js";
-import { INITIAL_DATA } from "../src/constants/initialData.js";
+
+const SNAPSHOT = {
+  products: [
+    { id: "p1", sku: "A1", name: "قميص" },
+    { id: "p2", sku: "A2", name: "بنطلون" },
+  ],
+  invoices: [{ id: "v1", invoice_number: "INV-1", items: [{ id: "it1", product_id: "p1", quantity: 1 }] }],
+};
 
 let n = 0;
 async function setup() {
@@ -67,11 +74,11 @@ test("allows several products without sku", async () => {
 
 test("round-trips a snapshot and keeps old data when import fails", async () => {
   const { store } = await setup();
-  await store.importSnapshot(INITIAL_DATA);
+  await store.importSnapshot(SNAPSHOT);
   const out = await store.exportSnapshot();
-  assert.equal(out.products.length, INITIAL_DATA.products.length);
-  assert.equal(out.invoices.length, (INITIAL_DATA.invoices || []).length);
+  assert.equal(out.products.length, SNAPSHOT.products.length);
+  assert.equal(out.invoices.length, SNAPSHOT.invoices.length);
   const dup = { id: "d", sku: "DUP" };
   await assert.rejects(store.importSnapshot({ products: [dup, { ...dup, id: "e" }] }));
-  assert.equal((await store.list("products")).length, INITIAL_DATA.products.length);
+  assert.equal((await store.list("products")).length, SNAPSHOT.products.length);
 });

@@ -5,12 +5,15 @@ import { db } from "../../db";
 import { DEFAULT_FEATURES, sb } from "../../services/supabaseClient";
 import { FirstRunSetup } from "./FirstRunSetup";
 import { LocalLogin } from "./LocalLogin";
+import { RecoveryCodeScreen } from "./RecoveryScreens";
 
 async function readState() {
   if (!(await sb.auth.hasOwner())) return { status: "setup" };
   const { data } = await sb.auth.getSession();
   const profile = data.session && (await db.profiles.get(data.session.user.id));
   if (!profile?.is_active) return { status: "login" };
+  const code = sb.auth.pendingRecovery();
+  if (code) return { status: "recovery", code };
   const flags = await db.feature_flags.toArray();
   return {
     status: "ready",
@@ -39,6 +42,7 @@ export function LocalRoot() {
     return <div className="alert alert-danger">تعذّر فتح قاعدة البيانات المحلية: {state.error.message}</div>;
   }
   if (state.status === "setup") return <FirstRunSetup />;
+  if (state.status === "recovery") return <RecoveryCodeScreen code={state.code} />;
   if (state.status === "login") return <LocalLogin />;
   return (
     <App key={state.profile.id} features={state.features} session={state.session} profile={state.profile} />

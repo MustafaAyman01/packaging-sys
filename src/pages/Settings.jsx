@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { BackupPanel } from "../features/backup/BackupPanel";
 import { sb, DEFAULT_FEATURES } from "../services/supabaseClient";
 import { ASSIGNABLE_ROLES } from "../db/local/auth";
 import { ROLE_LABELS } from "../constants/labels";
@@ -48,6 +49,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
   const [resetSecret, setResetSecret] = useState("");
   const [currentSecret, setCurrentSecret] = useState("");
   const [nextSecret, setNextSecret] = useState("");
+  const [codeSecret, setCodeSecret] = useState("");
+  const regenerateCode = async () => {
+    const { error } = await sb.rpc("regenerate_recovery_code", { p_password: codeSecret });
+    if (error) toast(`⚠️ ${error.message}`);
+  };
   const loadAll = async () => {
     const flagsRes = await sb.from("feature_flags").select("*");
     setFlags({
@@ -296,6 +302,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
             خصائص النظام
           </div>
         )}
+        {canManage && (
+          <div className={`tab${tab === "backup" ? " active" : ""}`} onClick={() => setTab("backup")}>
+            النسخ الاحتياطي
+          </div>
+        )}
         <div className={`tab${tab === "profile" ? " active" : ""}`} onClick={() => setTab("profile")}>
           حسابي
         </div>
@@ -424,7 +435,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
               </div>
               <div className="form-group">
                 <label>الرقم الضريبي (اختياري)</label>
-                <input value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} disabled={!canManage} />
+                <input
+                  value={taxNumber}
+                  onChange={(e) => setTaxNumber(e.target.value)}
+                  disabled={!canManage}
+                />
                 <label
                   style={{
                     display: "flex",
@@ -463,7 +478,8 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                   marginTop: 6,
                 }}
               >
-                لو مجموع مديونيتك على كل الموردين هيتخطى الرقم ده بعد فاتورة مشتريات جديدة، هيديك تحذير قبل الحفظ.
+                لو مجموع مديونيتك على كل الموردين هيتخطى الرقم ده بعد فاتورة مشتريات جديدة، هيديك تحذير قبل
+                الحفظ.
               </div>
             </div>
             {canManage && (
@@ -686,7 +702,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
             <div className="form-row form-row-2">
               <div className="form-group">
                 <label>الحالية</label>
-                <input type="password" value={currentSecret} onChange={(e) => setCurrentSecret(e.target.value)} />
+                <input
+                  type="password"
+                  value={currentSecret}
+                  onChange={(e) => setCurrentSecret(e.target.value)}
+                />
               </div>
               <div className="form-group">
                 <label>الجديدة</label>
@@ -695,6 +715,29 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
             </div>
             <button className="btn btn-primary" onClick={changeSecret}>
               حفظ
+            </button>
+          </div>
+        </div>
+      )}
+      {tab === "backup" && canManage && <BackupPanel isOwner={isOwner} toast={toast} />}
+      {tab === "profile" && isOwner && (
+        <div className="card" style={{ marginTop: 20 }}>
+          <div className="card-header">
+            <span className="card-title">كود الاسترجاع</span>
+          </div>
+          <div className="card-body">
+            <p>إنشاء كود جديد يلغي الكود القديم، ويظهر مرة واحدة فقط.</p>
+            <div className="form-group" style={{ maxWidth: 280 }}>
+              <label htmlFor="code-secret">كلمة المرور الحالية</label>
+              <input
+                id="code-secret"
+                type="password"
+                value={codeSecret}
+                onChange={(e) => setCodeSecret(e.target.value)}
+              />
+            </div>
+            <button className="btn btn-primary" onClick={regenerateCode} disabled={!codeSecret}>
+              إنشاء كود جديد
             </button>
           </div>
         </div>
@@ -713,7 +756,11 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
               ["reports_advanced", "التقارير"],
             ].map(([key, label]) => (
               <label key={key} style={{ display: "flex", gap: 8, padding: "6px 0" }}>
-                <input type="checkbox" checked={!!flags[key]} onChange={(e) => toggleFeature(key, e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={!!flags[key]}
+                  onChange={(e) => toggleFeature(key, e.target.checked)}
+                />
                 {label}
               </label>
             ))}
@@ -783,7 +830,8 @@ export function Settings({ profile, toast, lang, navItemsAll }) {
                     marginBottom: 16,
                   }}
                 >
-                  دلوقتي شغال بصلاحيات دوره الافتراضية. فعّل "تخصيص صلاحيات" فوق عشان تحدد لكل شاشة: غير مسموح / مشاهدة فقط / تعديل.
+                  دلوقتي شغال بصلاحيات دوره الافتراضية. فعّل "تخصيص صلاحيات" فوق عشان تحدد لكل شاشة: غير مسموح
+                  / مشاهدة فقط / تعديل.
                 </div>
               )}
               {permCustom && (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RestoreButton } from "../../features/backup/RestoreButton";
 import { sb } from "../../services/supabaseClient";
 import { AuthLayout, Field } from "./AuthLayout";
 
@@ -55,6 +56,8 @@ export function FirstRunSetup() {
           {saving ? "جاري الإعداد..." : "إنشاء الحساب والبدء"}
         </button>
       </form>
+      <p style={{ marginTop: 16 }}>عندك نسخة احتياطية من جهاز سابق؟</p>
+      <RestoreButton className="btn btn-secondary btn-block" onError={setError} />
     </AuthLayout>
   );
 }

@@ -110,6 +110,7 @@ function query(db, table) {
     gte: (key, value) => where((r) => r[key] >= value),
     in: (key, values) => where((r) => values.includes(r[key])),
     not: (key) => where((r) => r[key] != null),
+    like: (key, pattern) => where((r) => String(r[key] || "").startsWith(pattern.replaceAll("%", ""))),
     ilike: (key, pattern) => {
       const needle = pattern.replaceAll("%", "").toLowerCase();
       return where((r) =>

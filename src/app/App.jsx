@@ -21,26 +21,24 @@ import { ActivityLog } from "../pages/ActivityLog";
 import { sb, SUPABASE_ENABLED } from "../services/supabaseClient";
 import { loadData } from "../services/storage";
 import { db, localStore } from "../db";
-import { adjustStock, applyChanges, initLocalData, normalizeSnapshot } from "../db/local/data";
+import { adjustStock, applyChanges, initLocalData } from "../db/local/data";
 import { EMPTY_DATA_TEMPLATE } from "../constants/emptyDataTemplate";
-import { INITIAL_DATA } from "../constants/initialData";
 import {
   fetchCloudData,
   fetchIncremental,
   mergeRowsById,
   fetchStockLevels,
   logActivityRows,
-  pushInitialData,
   syncTableChange,
-  SYNC_TABLES,
 } from "../services/sync";
-import { generateId, today } from "../utils/format";
+import { generateId } from "../utils/format";
 import { ErpQuickJump } from "../components/ErpQuickJump";
 import { ReadOnlyGuard } from "../components/ReadOnlyGuard";
 import { getPageAccess, ACCESS_NONE, ACCESS_VIEW, VIEW_ONLY_PAGES, PAGE_ROLES } from "../utils/permissions";
 import { ROLE_LABELS } from "../constants/labels";
 import { applyStockDeltaLocal } from "../utils/stock";
 import { t, LANG_STORAGE_KEY } from "../i18n";
+import { OfflineStatus } from "../features/backup/OfflineStatus";
 
 const UI_THEMES = [
   { id: "dark", label: "Dark" },
@@ -336,132 +334,6 @@ export function App({ features, session, profile, trialEndsAt }) {
         stock_levels: levels,
       };
     });
-  const wipeCloudOrgData = async () => {
-    const order = [
-      "payments",
-      "invoices",
-      "manufacturing_orders",
-      "stock_movements",
-      "stock_levels",
-      "salary_payments",
-      "attendance",
-      "penalties",
-      "advances",
-      "products",
-      "employees",
-      "clients",
-      "suppliers",
-      "cash_vouchers",
-      "expenses",
-      "categories",
-      "units",
-    ];
-    const errors = [];
-    for (const key of order) {
-      const cfg = SYNC_TABLES[key];
-      const { error } = await sb.from(cfg.table).delete().eq("org_id", profile.org_id);
-      if (error) {
-        console.error("wipe error on", cfg.table, error);
-        errors.push({
-          table: cfg.table,
-          message: error.message,
-        });
-      }
-    }
-    return errors;
-  };
-  const resetData = () => {
-    if (SUPABASE_ENABLED) {
-      toast("إعادة الضبط للبيانات التجريبية غير متاحة عند ربط النظام بالسحابة");
-      return;
-    }
-    if (confirm("هتمسح كل البيانات وترجع للبيانات التجريبية؟")) {
-      persistLocal(localStore.importSnapshot(normalizeSnapshot(INITIAL_DATA))).then((errors) => {
-        if (!errors.length) toast("تم إعادة ضبط البيانات");
-      });
-    }
-  };
-  const EMPTY_DATA = EMPTY_DATA_TEMPLATE;
-  const wipeAllData = async () => {
-    if (
-      confirm(
-        "⚠️ هيتم مسح كل البيانات نهائيًا (منتجات، عملاء، فواتير، موظفين... كل شيء) بدون رجوع.\nاتأكدت إنك عملت نسخة احتياطية؟ هل تريد المتابعة؟"
-      )
-    ) {
-      if (confirm("تأكيد أخير: هذا الإجراء لا يمكن التراجع عنه. هل أنت متأكد تمامًا؟")) {
-        if (SUPABASE_ENABLED && profile) {
-          try {
-            const errors = await wipeCloudOrgData();
-            if (errors.length) {
-              toast(
-                `⚠️ تم المسح جزئيًا، فشل في: ${errors.map((e) => e.table + " (" + e.message + ")").join("، ")}`
-              );
-              return;
-            }
-          } catch (e) {
-            toast("حدث خطأ أثناء المسح من السحابة: " + (e.message || e));
-            return;
-          }
-        }
-        if (SUPABASE_ENABLED) setData(EMPTY_DATA);
-        else if ((await persistLocal(localStore.importSnapshot(EMPTY_DATA))).length) return;
-        toast("تم تصفير البيانات بالكامل");
-      }
-    }
-  };
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `factory-backup-${today()}.json`;
-    a.click();
-    toast("تم تصدير البيانات ✓");
-  };
-  const importData = () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async (ev) => {
-        try {
-          const d = JSON.parse(ev.target.result);
-          if (SUPABASE_ENABLED && profile) {
-            if (!confirm("سيتم استبدال كل البيانات الحالية في السحابة ببيانات الملف المستورد. متابعة؟"))
-              return;
-            toast("جاري الاستيراد...");
-            const wipeErrors = await wipeCloudOrgData();
-            if (wipeErrors.length) {
-              toast(`⚠️ تعذر مسح بعض البيانات القديمة: ${wipeErrors.map((e) => e.table).join("، ")}`);
-            }
-            const merged = {
-              ...EMPTY_DATA,
-              ...d,
-            };
-            await pushInitialData(profile.org_id, merged);
-            const cloud = await fetchCloudData(profile.org_id);
-            setData((c) => ({
-              ...c,
-              ...cloud,
-            }));
-          } else {
-            await localStore.importSnapshot(normalizeSnapshot({ ...EMPTY_DATA, ...d }));
-            await reloadLocal();
-          }
-          toast("تم استيراد البيانات ✓");
-        } catch (err) {
-          console.error(err);
-          alert("الملف غير صالح: " + (err.message || err));
-        }
-      };
-      reader.readAsText(file);
-    };
-    input.click();
-  };
   const navItemsAll = [
     {
       id: "dashboard",
@@ -876,120 +748,6 @@ export function App({ features, session, profile, trialEndsAt }) {
                 ))}
             </div>
           ))}
-          {(myRole === "owner" || myRole === "admin") && (
-            <div
-              style={{
-                marginTop: "auto",
-                padding: "12px 8px",
-                borderTop: "1px solid rgba(255,255,255,.08)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 10,
-                  color: "var(--text3)",
-                  padding: "0 8px 6px",
-                  textTransform: "uppercase",
-                  letterSpacing: ".08em",
-                }}
-              >
-                البيانات
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 4,
-                }}
-              >
-                <button
-                  onClick={exportData}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "8px 12px",
-                    borderRadius: 8,
-                    background: "none",
-                    border: "none",
-                    color: "rgba(255,255,255,.65)",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    fontFamily: "inherit",
-                  }}
-                  onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
-                  onMouseOut={(e) => (e.currentTarget.style.background = "none")}
-                >
-                  💾 تصدير نسخة احتياطية
-                </button>
-                <button
-                  onClick={importData}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "8px 12px",
-                    borderRadius: 8,
-                    background: "none",
-                    border: "none",
-                    color: "rgba(255,255,255,.65)",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    fontFamily: "inherit",
-                  }}
-                  onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
-                  onMouseOut={(e) => (e.currentTarget.style.background = "none")}
-                >
-                  📂 استيراد بيانات
-                </button>
-                {!SUPABASE_ENABLED && (
-                  <button
-                    onClick={resetData}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      background: "none",
-                      border: "none",
-                      color: "#ff8a8a",
-                      cursor: "pointer",
-                      fontSize: 13,
-                      fontFamily: "inherit",
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "none")}
-                  >
-                    🔄 إعادة ضبط (بيانات تجريبية)
-                  </button>
-                )}
-                {myRole === "owner" && (
-                  <button
-                    onClick={wipeAllData}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      padding: "8px 12px",
-                      borderRadius: 8,
-                      background: "none",
-                      border: "none",
-                      color: "#ff4d4d",
-                      cursor: "pointer",
-                      fontSize: 13,
-                      fontFamily: "inherit",
-                      fontWeight: 700,
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.background = "rgba(255,255,255,.1)")}
-                    onMouseOut={(e) => (e.currentTarget.style.background = "none")}
-                  >
-                    🗑️ تصفير كامل (فاضي)
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </aside>
         <main className="main">
           <div className="topbar">
@@ -1089,6 +847,9 @@ export function App({ features, session, profile, trialEndsAt }) {
                 <button className="btn btn-secondary btn-sm" onClick={() => sb.auth.signOut()}>
                   تبديل المستخدم / خروج
                 </button>
+              )}
+              {!SUPABASE_ENABLED && (
+                <OfflineStatus canBackup={myRole === "owner" || myRole === "admin"} toast={toast} />
               )}
               {lastSaved && <span className="save-badge">💾 محفوظ {lastSaved}</span>}
               <span
