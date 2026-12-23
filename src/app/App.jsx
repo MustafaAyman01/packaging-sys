@@ -550,6 +550,7 @@ export function App({ features, session, profile, trialEndsAt }) {
         org={org}
         lang={lang}
         refreshData={refreshCloudDataSilently}
+        canCancelReturns={myRole === "owner" || myRole === "admin"}
       />
     ),
     clients: <Clients data={data} update={update} toast={toast} org={org} lang={lang} />,

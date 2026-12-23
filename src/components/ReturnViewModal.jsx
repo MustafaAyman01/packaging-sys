@@ -1,6 +1,6 @@
 import { fc, fd } from "../utils/format";
 
-export function ReturnViewModal({ entry, partyName, onClose, onPrint, onOpenInvoice }) {
+export function ReturnViewModal({ entry, partyName, onClose, onPrint, onOpenInvoice, canCancel, onCancel, busy }) {
   const isSale = entry.type === "sale";
   const info = [
     ["التاريخ", fd(entry.date)],
@@ -28,6 +28,11 @@ export function ReturnViewModal({ entry, partyName, onClose, onPrint, onOpenInvo
             ))}
           </div>
           {entry.reason && <p style={{ marginBottom: 12 }}>السبب: {entry.reason}</p>}
+          {String(entry.id).startsWith("legacy:") && (
+            <p style={{ marginBottom: 12, color: "var(--text3)", fontSize: 12 }}>
+              مرتجع قديم (قبل تحديث المرتجعات) — مش بيتلغي من هنا.
+            </p>
+          )}
           {entry.lines.length > 0 ? (
             <table>
               <thead>
@@ -64,6 +69,11 @@ export function ReturnViewModal({ entry, partyName, onClose, onPrint, onOpenInvo
           <button className="btn btn-secondary" onClick={onOpenInvoice}>
             عرض الفاتورة الأصلية
           </button>
+          {canCancel && (
+            <button className="btn btn-danger" disabled={busy} onClick={onCancel}>
+              إلغاء المرتجع (للتعديل)
+            </button>
+          )}
           <button className="btn btn-primary" onClick={onPrint}>
             🖨️ طباعة
           </button>

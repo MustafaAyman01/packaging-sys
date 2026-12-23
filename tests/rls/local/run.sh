@@ -26,4 +26,5 @@ q -f permissions_test.sql >/dev/null
 q -f returns_mfg_test.sql >/dev/null
 q -f invoice_payment_flows_test.sql 2>&1 | grep -c PASS | sed "s/^/invoice_payment_flows PASS count: /"
 q -f payment_methods_test.sql 2>&1 | grep -c PASS | sed "s/^/payment_methods PASS count: /"
+q -f edit_collect_cancel_return_test.sql 2>&1 | grep -c PASS | sed "s/^/edit_collect_cancel_return PASS count: /"
 echo "ALL PASSED"
