@@ -1,4 +1,4 @@
-import { createInvoice, recordReturn, setInvoiceStatus, updateInvoice } from "./invoices.js";
+import { cancelReturn, createInvoice, recordReturn, setInvoiceStatus, updateInvoice } from "./invoices.js";
 import { addOrderExpense, createOrder, deleteOrder } from "./manufacturing.js";
 import {
   closeSession,
@@ -18,6 +18,7 @@ const PROCEDURES = {
   update_invoice_with_effects: updateInvoice,
   set_invoice_status_with_effects: setInvoiceStatus,
   record_invoice_return: recordReturn,
+  cancel_invoice_return: cancelReturn,
   record_payment: recordPayment,
   update_payment_with_effects: updatePayment,
   delete_payment_with_effects: deletePayment,
@@ -36,6 +37,7 @@ const PROCEDURE_PAGES = {
   update_invoice_with_effects: SELLING,
   set_invoice_status_with_effects: SELLING,
   record_invoice_return: SELLING,
+  cancel_invoice_return: SELLING,
   record_payment: ["payments", "invoices", "pos", "clients", "suppliers"],
   update_payment_with_effects: ["payments"],
   delete_payment_with_effects: ["payments"],
@@ -54,7 +56,9 @@ async function authorize(auth, name) {
   if (!auth || !pages) return;
   const me = await auth.actor();
   const allowed = pages.some((id) => getPageAccess(me, { id, roles: PAGE_ROLES[id] }, me.role) === "edit");
-  const restricted = name === "delete_payment_with_effects" && !["owner", "admin"].includes(me.role);
+  const restricted =
+    ["delete_payment_with_effects", "cancel_invoice_return"].includes(name) &&
+    !["owner", "admin"].includes(me.role);
   if (!allowed || restricted) fail("ليس لديك صلاحية لتنفيذ هذه العملية");
 }
 
