@@ -20,9 +20,11 @@ import {
   toRpcItems,
   isWalkInCreditSale,
   walkInOutstanding,
+  isMissingRpc,
 } from "../utils/invoiceFlows";
+import { isWalkInClient } from "../utils/walkIn";
 
-export function Invoices({ data, update, updateStock, toast, org, lang, refreshData }) {
+export function Invoices({ data, update, updateStock, toast, org, lang, refreshData, canCancelReturns }) {
   const [quickPayBusy, setQuickPayBusy] = useState(false);
   const [quickPayKey, setQuickPayKey] = useState(() => generateId());
   const [search, setSearch] = useState("");
@@ -49,6 +51,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
   });
   const [kindFilter, setKindFilter] = useState("");
   const [viewReturn, setViewReturn] = useState(null);
+  const [collectMethod, setCollectMethod] = useState("cash");
   const returnEntries = useMemo(
     () => buildReturnEntries(data),
     [data.invoices, data.invoice_returns, data.stock_movements, data.products]
@@ -156,6 +159,54 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       });
     }
   };
+  // فرق الزيادة اللي لازم يتحصّل وقت تعديل فاتورة «عميل نقدي» (ما يتسابش آجل)
+  const walkInEditDue = (totalAmount) => {
+    if (!form.id || form.type !== "sale") return 0;
+    if (!isWalkInClient(data.clients.find((c) => c.id === form.client_id))) return 0;
+    const saved = data.invoices.find((i) => i.id === form.id);
+    // نفس شرط السيرفر: الزيادة في الإجمالي أو تغيير العميل لعميل نقدي
+    const increased = totalAmount > (+saved?.total_amount || 0) + 0.01;
+    if (!increased && saved?.client_id === form.client_id) return 0;
+    const due = round2(totalAmount - (+saved?.paid_amount || 0));
+    return due > 0.01 ? due : 0;
+  };
+  const cancelReturn = async (entry) => {
+    if (returnBusy) return;
+    if (
+      !confirm(
+        `هتلغي المرتجع ${entry.number} بقيمة ${fc(entry.value)}؟\nالفاتورة والمخزون هيرجعوا زي ما كانوا قبل المرتجع، وبعدها تقدر تعدّل الفاتورة أو تسجّل مرتجع جديد.`
+      )
+    )
+      return;
+    setReturnBusy(true);
+    try {
+      if (!(await isHardenedBackend())) {
+        toast("⚠️ إلغاء المرتجع غير متاح قبل تحديث قاعدة البيانات");
+        return;
+      }
+      const { data: result, error } = await sb.rpc("cancel_invoice_return", { p_return_id: entry.id });
+      if (error) {
+        toast(
+          isMissingRpc(error)
+            ? "⚠️ إلغاء المرتجع محتاج تحديث قاعدة البيانات (migration 20261219000000)"
+            : `⚠️ ${error.message}`
+        );
+        return;
+      }
+      const notes = [];
+      if (+result.cash_refund_outstanding > 0)
+        notes.push(`اتصرف رد نقدي ${fc(result.cash_refund_outstanding)} — هيظهر كمتبقي على الفاتورة لحد ما تحصّله`);
+      if (+result.credit_outstanding > 0)
+        notes.push(`على الطرف رصيد دائن ${fc(result.credit_outstanding)} من المرتجع — استخدمه في سداد الفاتورة`);
+      toast(`تم إلغاء المرتجع ✓${notes.length ? " — " + notes.join(" — ") : ""}`);
+      setViewReturn(null);
+      refreshData && (await refreshData());
+    } catch (e) {
+      toast(`⚠️ ${e.message}`);
+    } finally {
+      setReturnBusy(false);
+    }
+  };
   const openEdit = (inv) => {
     if (inv.status === "cancelled") {
       toast("⚠️ لا يمكن تعديل فاتورة ملغاة");
@@ -165,6 +216,7 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
       toast("⚠️ لا يمكن تعديل فاتورة عليها مرتجع");
       return;
     }
+    setCollectMethod("cash");
     setForm({
       id: inv.id,
       type: inv.type,
@@ -375,12 +427,20 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
     try {
       if (isEdit) {
         const current = data.invoices.find((i) => i.id === form.id);
+        const collect = walkInEditDue(totals.total_amount);
         const { error } = await sb.rpc("update_invoice_with_effects", {
           p_invoice_id: form.id,
           ...common,
           p_expected_updated_at: current?.updated_at || null,
+          ...(collect > 0 ? { p_collect_amount: collect, p_collect_method: collectMethod } : {}),
         });
-        if (error) throw error;
+        if (error) {
+          if (collect > 0 && isMissingRpc(error)) {
+            toast("⚠️ تحصيل فرق التعديل محتاج تحديث قاعدة البيانات (migration 20261219000000)");
+            return;
+          }
+          throw error;
+        }
       } else {
         const paid = resolveInitialPayment(form, totals.total_amount);
         const client = data.clients.find((c) => c.id === form.client_id);
@@ -552,8 +612,9 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
         );
         return;
       }
+      const localCollect = isEdit ? walkInEditDue(totals.total_amount) : 0;
       const resolvedPaidAmount = isEdit
-        ? Math.min(previousPaidForEdit, totals.total_amount)
+        ? Math.min(previousPaidForEdit, totals.total_amount) + localCollect
         : resolveInitialPayment(form, totals.total_amount);
       if (
         isWalkInCreditSale({
@@ -605,6 +666,20 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
             }
           });
           if (form.type === "purchase") await syncCostPrices(invoiceItems, form.id, form.invoice_date);
+          if (localCollect > 0.009) {
+            await update("payments", [
+              ...data.payments,
+              {
+                id: generateId(),
+                invoice_id: form.id,
+                amount: localCollect,
+                payment_date: today(),
+                method: collectMethod,
+                reference_number: "",
+                notes: `تحصيل فرق تعديل الفاتورة ${form.invoice_number}`,
+              },
+            ]);
+          }
           setShowModal(false);
           toast("تم تحديث الفاتورة ✓");
           return;
@@ -1410,6 +1485,24 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
                       <div style={{ color: "var(--text3)", fontSize: 12 }}>
                         لتعديل المدفوع استخدم الدفعات (سداد/تعديل دفعة) — تعديل الفاتورة لا يغيّره
                       </div>
+                      {walkInEditDue(totals.total_amount) > 0 && (
+                        <div className="alert alert-warning" style={{ marginTop: 8, fontSize: 12 }}>
+                          ⚠️ الفاتورة زادت {fc(walkInEditDue(totals.total_amount))} — «العميل النقدي» لازم يدفعها دلوقتي،
+                          وهتتسجّل كدفعة عند الحفظ.
+                          <select
+                            style={{ marginTop: 6 }}
+                            value={collectMethod}
+                            onChange={(e) => setCollectMethod(e.target.value)}
+                            aria-label="طريقة تحصيل الفرق"
+                          >
+                            {Object.entries(PAYMENT_METHODS).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1967,6 +2060,9 @@ export function Invoices({ data, update, updateStock, toast, org, lang, refreshD
           partyName={returnPartyName(viewReturn)}
           onClose={() => setViewReturn(null)}
           onPrint={() => printReturn(viewReturn, returnPartyName(viewReturn), org)}
+          canCancel={!!canCancelReturns && !String(viewReturn.id).startsWith("legacy:")}
+          busy={returnBusy}
+          onCancel={() => cancelReturn(viewReturn)}
           onOpenInvoice={() => {
             openView(viewReturn.invoice);
             setViewReturn(null);
