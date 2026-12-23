@@ -167,7 +167,9 @@ test("manufacturing with a contractor is atomic and reversible", async () => {
       { id: "e2", title: "نقل", amount: 25 },
     ],
   };
-  await assert.rejects(call("create_manufacturing_order", { p_order: { ...order, material_quantity_used: 999 } }));
+  await assert.rejects(
+    call("create_manufacturing_order", { p_order: { ...order, material_quantity_used: 999 } })
+  );
   const { order: saved } = await call("create_manufacturing_order", { p_order: order });
   assert.equal(saved.cost_per_unit, 35);
   assert.equal(await stock("out"), 5);
@@ -199,9 +201,69 @@ test("generic writes are logged and respect the session lock", async () => {
 test("migrates saved data once", async () => {
   const db = createDatabase(`ops_${++n}`);
   await db.open();
-  const legacy = () => ({ invoices: [{ id: "a", invoice_number: "X" }, { id: "b", invoice_number: "X" }] });
+  const legacy = () => ({
+    invoices: [
+      { id: "a", invoice_number: "X" },
+      { id: "b", invoice_number: "X" },
+    ],
+  });
   const first = await initLocalData(db, legacy);
   assert.equal(first.invoices.length, 2);
   const second = await initLocalData(db, () => ({}));
   assert.equal(second.invoices.length, 2);
+});
+
+test("cancelling a return restores invoice, stock and allows a new return", async () => {
+  const { db, call, stock } = await setup();
+  const { invoice } = await call(
+    "create_invoice_with_effects",
+    sale({ p_payment: { amount: 205.2, method: "cash" } })
+  );
+  await call("record_invoice_return", {
+    p_return_id: "r1",
+    p_invoice_id: "i1",
+    p_lines: [{ invoice_item_id: invoice.items[0].id, quantity: 5 }],
+  });
+  const result = await call("cancel_invoice_return", { p_return_id: "r1" });
+  assert.equal(result.new_total_amount, 205.2);
+  assert.equal(result.credit_outstanding, 102.6);
+  assert.equal(await stock("raw"), 90);
+  assert.equal(await db.invoice_returns.count(), 0);
+  assert.equal((await call("cancel_invoice_return", { p_return_id: "r1" })).status, "already_cancelled");
+  const again = await call("record_invoice_return", {
+    p_return_id: "r3",
+    p_invoice_id: "i1",
+    p_lines: [{ invoice_item_id: invoice.items[0].id, quantity: 5 }],
+  });
+  assert.equal(again.new_total_amount, 102.6);
+});
+
+test("editing a walk-in invoice collects the increase", async () => {
+  const { db, call } = await setup();
+  await db.cash_sessions.add({ id: "s", status: "open", opening_balance: 0 });
+  await call(
+    "create_invoice_with_effects",
+    sale({
+      p_client_id: "cash",
+      p_discount_amount: 0,
+      p_tax_rate: 0,
+      p_payment: { amount: 200, method: "cash" },
+    })
+  );
+  const edit = (extra) => ({
+    p_invoice_id: "i1",
+    p_client_id: "cash",
+    p_discount_amount: 0,
+    p_tax_rate: 0,
+    p_items: [{ product_id: "raw", quantity: 15, unit_price: 20 }],
+    ...extra,
+  });
+  await assert.rejects(call("update_invoice_with_effects", edit()));
+  const result = await call(
+    "update_invoice_with_effects",
+    edit({ p_collect_amount: 100, p_collect_method: "cash" })
+  );
+  assert.equal(result.invoice.paid_amount, 300);
+  assert.equal(result.invoice.status, "paid");
+  assert.equal((await db.payments.where("invoice_id").equals("i1").toArray()).length, 2);
 });
