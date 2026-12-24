@@ -8,6 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
+      useCredentials: true,
       manifest: {
         id: '/',
         name: 'Unifra — نظام إدارة موارد المصانع',
