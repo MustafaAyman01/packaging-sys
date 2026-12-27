@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { db } from "../../db";
-import { readBackup, restoreBackup } from "../../db/local/backup";
+import { isEncryptedBackup, readBackup, restoreBackup } from "../../db/local/backup";
 
 export function RestoreButton({ onError, beforeRestore, className = "btn btn-secondary" }) {
   const input = useRef(null);
@@ -11,11 +11,13 @@ export function RestoreButton({ onError, beforeRestore, className = "btn btn-sec
     if (!file) return;
     try {
       const text = await file.text();
-      const { created_at } = await readBackup(db, text);
+      const passphrase = isEncryptedBackup(text) ? prompt("كلمة سر النسخة الاحتياطية:") : undefined;
+      if (passphrase === null) return;
+      const { created_at } = await readBackup(db, text, passphrase);
       const when = new Date(created_at).toLocaleString("ar-EG");
       if (!confirm(`النسخة سليمة وتاريخها ${when}.\nهيتم استبدال كل البيانات الحالية بها. متابعة؟`)) return;
       if (beforeRestore && !(await beforeRestore())) return;
-      await restoreBackup(db, text);
+      await restoreBackup(db, text, passphrase);
       sessionStorage.clear();
       location.reload();
     } catch (error) {

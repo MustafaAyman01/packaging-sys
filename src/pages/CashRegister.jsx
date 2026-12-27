@@ -147,6 +147,7 @@ export function CashRegister({ toast, viewOnly }) {
       });
       if (error) throw error;
       setShowClose(false);
+      window.dispatchEvent(new Event("unifra:day-closed"));
       const diff = data?.session?.difference ?? 0;
       if (Math.abs(diff) < 0.01) {
         toast("تم قفل اليوم ✓ الرصيد مطابق تمامًا");

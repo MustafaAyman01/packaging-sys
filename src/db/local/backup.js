@@ -1,3 +1,4 @@
+import { decryptBackup, encryptBackup, ENCRYPTED_FORMAT } from "./backupCrypto.js";
 import { fail } from "./shared.js";
 
 export const BACKUP_FORMAT = "unifra-backup";
@@ -9,7 +10,7 @@ async function sha256(text) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function createBackup(db) {
+export async function createBackup(db, crypt = null) {
   const data = await db.transaction("r", db.tables, async () => {
     const out = {};
     for (const table of db.tables) out[table.name] = await table.toArray();
@@ -17,21 +18,31 @@ export async function createBackup(db) {
     return out;
   });
   const payload = JSON.stringify(data);
-  return JSON.stringify({
+  const plain = JSON.stringify({
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     created_at: new Date().toISOString(),
     checksum: await sha256(payload),
     data,
   });
+  return crypt ? encryptBackup(plain, crypt) : plain;
 }
 
-export async function readBackup(db, text) {
-  let file;
+const parse = (text) => {
   try {
-    file = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    fail("الملف تالف أو ليس ملف نسخة احتياطية");
+    return fail("الملف تالف أو ليس ملف نسخة احتياطية");
+  }
+};
+
+export const isEncryptedBackup = (text) => parse(text)?.format === ENCRYPTED_FORMAT;
+
+export async function readBackup(db, text, passphrase) {
+  let file = parse(text);
+  if (file?.format === ENCRYPTED_FORMAT) {
+    if (!passphrase) fail("النسخة مشفّرة — أدخل كلمة سر النسخة");
+    file = parse(await decryptBackup(file, passphrase));
   }
   if (file?.format !== BACKUP_FORMAT || !file.data || typeof file.data !== "object") {
     fail("الملف ليس نسخة احتياطية من هذا النظام");
@@ -56,8 +67,8 @@ export async function readBackup(db, text) {
   return file;
 }
 
-export async function restoreBackup(db, text) {
-  const { data } = await readBackup(db, text);
+export async function restoreBackup(db, text, passphrase) {
+  const { data } = await readBackup(db, text, passphrase);
   await db.transaction("rw", db.tables, async () => {
     for (const table of db.tables) {
       await table.clear();

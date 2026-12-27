@@ -1,4 +1,5 @@
 import { db } from "../../db";
+import { prefs } from "./prefs";
 import { createBackup, markBackup } from "../../db/local/backup";
 
 export const BACKUP_EVENT = "unifra:backup";
@@ -24,7 +25,7 @@ export async function saveBackup(prefix = "unifra-backup") {
       if (error.name === "AbortError") return null;
     }
   }
-  const content = await createBackup(db);
+  const content = await createBackup(db, await prefs.get("crypt"));
   if (handle) {
     const writer = await handle.createWritable();
     await writer.write(content);
