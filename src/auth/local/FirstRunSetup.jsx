@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RestoreButton } from "../../features/backup/RestoreButton";
 import { sb } from "../../services/supabaseClient";
 import { AuthLayout, Field } from "./AuthLayout";
+import { ImportFromCloud } from "./ImportFromCloud";
 
 const EMPTY = { org: "", phone: "", address: "", full_name: "", email: "", password: "", confirm: "" };
 
@@ -9,6 +10,7 @@ export function FirstRunSetup() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const field = (key, label, type = "text", autoComplete = "off") => (
     <Field
@@ -37,6 +39,8 @@ export function FirstRunSetup() {
     }
   };
 
+  if (importing) return <ImportFromCloud onBack={() => setImporting(false)} />;
+
   return (
     <AuthLayout title="إعداد النظام لأول مرة" subtitle="بيانات المنشأة وحساب المالك">
       <form onSubmit={submit}>
@@ -58,6 +62,9 @@ export function FirstRunSetup() {
       </form>
       <p style={{ marginTop: 16 }}>عندك نسخة احتياطية من جهاز سابق؟</p>
       <RestoreButton className="btn btn-secondary btn-block" onError={setError} />
+      <button type="button" className="btn btn-secondary btn-block" onClick={() => setImporting(true)}>
+        استيراد من النظام القديم (Supabase)
+      </button>
     </AuthLayout>
   );
 }

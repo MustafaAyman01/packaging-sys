@@ -1,6 +1,8 @@
 import { hashSecret, verifySecret } from "../../auth/local/crypto.js";
 import { createRecoveryCode, normalizeRecoveryCode } from "../../auth/local/recovery.js";
+import { createRepository } from "../repository.js";
 import { permsToMap } from "../../utils/permissions.js";
+import { normalizeSnapshot } from "./data.js";
 import { fail, logActivity, newId, now, setActor } from "./shared.js";
 
 export const ASSIGNABLE_ROLES = ["admin", "cashier", "warehouse", "accountant"];
@@ -86,6 +88,35 @@ export function createAuth(db, storage) {
     }
     await db.profiles.add(profile);
     await db.credentials.add({ user_id: profile.id, ...credential, failed: 0, locked_until: 0 });
+  };
+
+  const saveCredential = async (id, credential) =>
+    db.credentials.put({
+      ...(await db.credentials.get(id)),
+      user_id: id,
+      ...credential,
+      failed: 0,
+      locked_until: 0,
+    });
+
+  const importOrganization = async ({ organization, members, ownerId, password, snapshot, flags = [] }) => {
+    checkSecret(password);
+    const credential = await hashSecret(password);
+    const code = createRecoveryCode();
+    credential.recovery = await hashSecret(normalizeRecoveryCode(code));
+    await write(async () => {
+      if (await hasOwner()) fail("تم إعداد النظام بالفعل");
+      await createRepository(db).importSnapshot(normalizeSnapshot(snapshot));
+      await db.organizations.put(organization);
+      for (const member of members) {
+        if (await db.profiles.where("email").equals(member.email).first()) fail("اسم المستخدم مستخدم بالفعل");
+        await db.profiles.add(member);
+      }
+      await db.credentials.add({ user_id: ownerId, ...credential, failed: 0, locked_until: 0 });
+      if (flags.length) await db.feature_flags.bulkPut(flags);
+    });
+    pendingRecovery = code;
+    setUser(ownerId);
   };
 
   const buildProfile = (orgId, { full_name, email }, role) => ({
@@ -230,7 +261,7 @@ export function createAuth(db, storage) {
       const credential = await hashSecret(p_password);
       await write(async () => {
         const member = await target(await manager(), p_profile_id);
-        await db.credentials.update(member.id, { ...credential, failed: 0, locked_until: 0 });
+        await saveCredential(member.id, credential);
         await logActivity(db, "update", "profiles", member.id, member.full_name);
       });
     },
@@ -240,7 +271,7 @@ export function createAuth(db, storage) {
       if (!(await verifySecret(String(p_current || ""), stored))) fail("كلمة المرور الحالية غير صحيحة");
       checkSecret(p_password);
       const credential = await hashSecret(p_password);
-      await db.credentials.update(me.id, { ...credential, failed: 0, locked_until: 0 });
+      await saveCredential(me.id, credential);
     },
     update_own_name: ({ p_full_name }) =>
       write(async () => {
@@ -280,6 +311,7 @@ export function createAuth(db, storage) {
   return {
     hasOwner,
     setupOwner,
+    importOrganization,
     actor,
     procedures,
     signInWithPassword,
