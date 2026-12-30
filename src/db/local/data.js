@@ -32,7 +32,7 @@ export function normalizeSnapshot(data) {
 export async function initLocalData(db, loadLegacy) {
   const repository = createRepository(db);
   await db.transaction("rw", db.tables, async () => {
-    if (await db.settings.get("initialized")) return;
+    if ((await db.settings.get("initialized")) || (await db.profiles.count()) > 0) return;
     await repository.importSnapshot(normalizeSnapshot(loadLegacy()));
     await db.settings.put({ key: "initialized" });
   });

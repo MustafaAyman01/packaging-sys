@@ -5,6 +5,7 @@ import { STORAGE_KEY } from "../../constants/emptyDataTemplate";
 import { sb } from "../../services/supabaseClient";
 import { deriveBackupKey } from "../../db/local/backupCrypto";
 import { chooseFolder, runAutoBackup } from "./autoBackup";
+import { APP_VERSION } from "../../constants/version";
 import { saveBackup } from "./files";
 import { prefs } from "./prefs";
 import { RestoreButton } from "./RestoreButton";
@@ -111,6 +112,7 @@ export function BackupPanel({ isOwner, toast }) {
           </div>
         </div>
       </div>
+      <p style={{ fontSize: 12, opacity: 0.6 }}>إصدار {APP_VERSION}</p>
       <div className="card" style={{ marginTop: 20 }}>
         <div className="card-header">
           <span className="card-title">نسخ تلقائي يومي</span>

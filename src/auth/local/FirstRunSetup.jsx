@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RestoreButton } from "../../features/backup/RestoreButton";
 import { sb } from "../../services/supabaseClient";
 import { AuthLayout, Field } from "./AuthLayout";
+import { APP_VERSION } from "../../constants/version";
 import { ImportFromCloud } from "./ImportFromCloud";
 
 const EMPTY = { org: "", phone: "", address: "", full_name: "", email: "", password: "", confirm: "" };
@@ -65,6 +66,7 @@ export function FirstRunSetup() {
       <button type="button" className="btn btn-secondary btn-block" onClick={() => setImporting(true)}>
         استيراد من النظام القديم (Supabase)
       </button>
+      <p style={{ marginTop: 12, fontSize: 12, opacity: 0.6 }}>إصدار {APP_VERSION}</p>
     </AuthLayout>
   );
 }

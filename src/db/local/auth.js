@@ -114,6 +114,10 @@ export function createAuth(db, storage) {
         await db.profiles.add(member);
       }
       await db.credentials.add({ user_id: ownerId, ...credential, failed: 0, locked_until: 0 });
+      const stored = await Promise.all([db.products.count(), db.invoices.count(), db.clients.count()]);
+      const expected = [snapshot.products, snapshot.invoices, snapshot.clients].map((rows) => rows.length);
+      if (stored.some((count, i) => count < expected[i] * 0.99 - 1))
+        fail("لم يكتمل حفظ البيانات المستوردة — لم يتم أي تغيير");
       if (flags.length) await db.feature_flags.bulkPut(flags);
     });
     pendingRecovery = code;

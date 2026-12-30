@@ -142,3 +142,11 @@ test("a short old password still signs in and can be changed afterwards", async 
   await auth.procedures.change_own_secret({ p_current: "123", p_password: "654321" });
   assert.equal((await auth.signInWithPassword({ ...args, password: "654321" })).error, null);
 });
+
+test("the first-run seed never wipes a database that already has accounts", async () => {
+  const { db, auth } = await freshAuth();
+  const found = await readCloud(fakeClient(cloudRows()), args);
+  await auth.importOrganization({ ...found, password: args.password });
+  await db.settings.clear();
+  assert.equal((await initLocalData(db, () => ({}))).products.length, 1);
+});
