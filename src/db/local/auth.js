@@ -100,7 +100,7 @@ export function createAuth(db, storage) {
     });
 
   const importOrganization = async ({ organization, members, ownerId, password, snapshot, flags = [] }) => {
-    checkSecret(password);
+    if (!String(password || "")) fail("كلمة المرور مطلوبة");
     const credential = await hashSecret(password);
     const code = createRecoveryCode();
     credential.recovery = await hashSecret(normalizeRecoveryCode(code));

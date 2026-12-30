@@ -128,3 +128,13 @@ test("import is refused when an owner already exists", async () => {
   const found = await readCloud(fakeClient(cloudRows()), args);
   await assert.rejects(auth.importOrganization({ ...found, password: args.password }), /بالفعل/);
 });
+
+test("a short old password still signs in and can be changed afterwards", async () => {
+  const { auth } = await freshAuth();
+  const found = await readCloud(fakeClient(cloudRows(), { password: "123" }), { ...args, password: "123" });
+  await auth.importOrganization({ ...found, password: "123" });
+  assert.equal((await auth.signInWithPassword({ ...args, password: "123" })).error, null);
+  await assert.rejects(auth.procedures.change_own_secret({ p_current: "123", p_password: "12" }));
+  await auth.procedures.change_own_secret({ p_current: "123", p_password: "654321" });
+  assert.equal((await auth.signInWithPassword({ ...args, password: "654321" })).error, null);
+});
