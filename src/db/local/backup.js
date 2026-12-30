@@ -74,6 +74,7 @@ export async function restoreBackup(db, text, passphrase) {
       await table.clear();
       await table.bulkAdd(data[table.name]);
     }
+    await db.settings.put({ key: "initialized" });
   });
 }
 

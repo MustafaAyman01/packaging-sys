@@ -107,6 +107,7 @@ export function createAuth(db, storage) {
     await write(async () => {
       if (await hasOwner()) fail("تم إعداد النظام بالفعل");
       await createRepository(db).importSnapshot(normalizeSnapshot(snapshot));
+      await db.settings.put({ key: "initialized" });
       await db.organizations.put(organization);
       for (const member of members) {
         if (await db.profiles.where("email").equals(member.email).first()) fail("اسم المستخدم مستخدم بالفعل");

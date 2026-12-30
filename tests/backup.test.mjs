@@ -34,7 +34,9 @@ test("backup restores every table after a wipe", async () => {
   const text = await createBackup(db);
   await wipeDatabase(db);
   assert.equal(await auth.hasOwner(), false);
+  await db.settings.clear();
   await restoreBackup(db, text);
+  assert.equal((await initLocalData(db, () => ({}))).clients.length, 1);
   assert.equal((await db.clients.get("c1")).name, "عميل");
   assert.equal(await db.invoice_items.count(), 1);
   const login = await auth.signInWithPassword({ email: "owner", password: "1234" });

@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createDatabase } from "../src/db/database.js";
 import { createAuth } from "../src/db/local/auth.js";
+import { initLocalData } from "../src/db/local/data.js";
 import { readCloud } from "../src/db/local/cloudImport.js";
 
 let n = 0;
@@ -86,6 +87,9 @@ test("imports the old organization and signs the old owner in", async () => {
   await auth.importOrganization({ ...found, password: args.password });
   assert.equal((await db.organizations.get("o1")).name, "مصنع قديم");
   assert.equal(await db.invoice_items.count(), 1);
+  const opened = await initLocalData(db, () => ({}));
+  assert.equal(opened.products.length, 1);
+  assert.equal(opened.invoices[0].items.length, 1);
   assert.ok(auth.pendingRecovery());
   assert.equal((await auth.signInWithPassword(args)).error, null);
   assert.ok((await auth.signInWithPassword({ email: "cashier@shop.com", password: "secret1" })).error);
